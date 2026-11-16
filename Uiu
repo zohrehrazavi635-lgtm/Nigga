@@ -1,0 +1,214 @@
+import sys
+import subprocess
+import os
+from PyQt6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, 
+                             QHBoxLayout, QPushButton, QLabel, QFileDialog, 
+                             QGraphicsOpacityEffect, QGraphicsDropShadowEffect)
+from PyQt6.QtGui import QPixmap, QColor, QIcon, QPainter, QCursor
+from PyQt6.QtCore import Qt, QPropertyAnimation, QEasingCurve, QParallelAnimationGroup, QSoundEffect, QUrl, QSize, pyqtProperty
+
+class PS4Launcher(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("PS4 Launcher")
+        self.setFixedSize(1280, 720)
+        self.setWindowFlags(Qt.WindowType.FramelessWindowHint)
+        self.setStyleSheet("background-color: black;")
+
+        # --- تنظیمات صدا (اختیاری) ---
+        # برای فعال کردن صدا، فایل‌های wav را در پوشه پروژه قرار دهید
+        self.hover_sound = QSoundEffect()
+        self.hover_sound.setSource(QUrl.fromLocalFile("hover.wav")) # صدای جابجایی
+        self.hover_sound.setVolume(0.5)
+
+        self.click_sound = QSoundEffect()
+        self.click_sound.setSource(QUrl.fromLocalFile("click.wav")) # صدای انتخاب
+        self.click_sound.setVolume(0.7)
+
+        # --- والپیپر پیش‌فرض (می‌توانید مسیر تصویر خود را بدهید) ---
+        self.bg_label = QLabel(self)
+        self.bg_label.setGeometry(0, 0, 1280, 720)
+        self.bg_label.setStyleSheet("background-color: #1a1a2e;") # رنگ موقت
+        # برای تنظیم والپیپر از تصویر: self.set_wallpaper("path/to/image.jpg")
+
+        # --- تنظیمات کلیک راست برای تغییر والپیپر ---
+        self.bg_label.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.bg_label.customContextMenuRequested.connect(self.change_wallpaper)
+
+        # --- کانتینر اصلی برای آیکون‌ها ---
+        self.icons_container = QWidget(self)
+        self.icons_container.setGeometry(0, 500, 1280, 220) # پایین صفحه
+        self.icons_container.setStyleSheet("background: transparent;")
+        
+        self.icons_layout = QHBoxLayout(self.icons_container)
+        self.icons_layout.setContentsMargins(100, 0, 100, 0)
+        self.icons_layout.setSpacing(30)
+        self.icons_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        # --- دکمه خروج و افزودن برنامه ---
+        self.control_layout = QHBoxLayout()
+        self.control_layout.setContentsMargins(20, 20, 20, 20)
+        
+        self.add_btn = QPushButton("➕ افزودن برنامه")
+        self.add_btn.setFixedSize(150, 40)
+        self.add_btn.setStyleSheet("""
+            QPushButton { background-color: rgba(255,255,255,0.1); color: white; border-radius: 20px; border: 1px solid rgba(255,255,255,0.3); }
+            QPushButton:hover { background-color: rgba(255,255,255,0.3); }
+        """)
+        self.add_btn.clicked.connect(self.add_app)
+        
+        self.exit_btn = QPushButton("✕ خروج")
+        self.exit_btn.setFixedSize(80, 40)
+        self.exit_btn.setStyleSheet(self.add_btn.styleSheet())
+        self.exit_btn.clicked.connect(self.close)
+
+        self.control_layout.addWidget(self.add_btn)
+        self.control_layout.addStretch()
+        self.control_layout.addWidget(self.exit_btn)
+
+        self.control_widget = QWidget(self)
+        self.control_widget.setLayout(self.control_layout)
+        self.control_widget.setGeometry(0, 0, 1280, 80)
+        self.control_widget.setStyleSheet("background: transparent;")
+
+        # لیست برای نگهداری ویجت‌های آیکون
+        self.app_widgets = []
+
+    def set_wallpaper(self, image_path):
+        """تنظیم والپیپر با تصویر انتخابی کاربر"""
+        pixmap = QPixmap(image_path)
+        if not pixmap.isNull():
+            self.bg_label.setPixmap(pixmap.scaled(1280, 720, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation))
+        else:
+            print("تصویر معتبر نیست.")
+
+    def change_wallpaper(self):
+        """انتخاب فایل تصویر برای والپیپر"""
+        file_path, _ = QFileDialog.getOpenFileName(self, "انتخاب والپیپر", "", "Images (*.png *.jpg *.jpeg *.bmp)")
+        if file_path:
+            self.set_wallpaper(file_path)
+
+    def add_app(self):
+        """انتخاب فایل اجرایی و آیکون برای افزودن به منو"""
+        # 1. انتخاب فایل اجرایی (برنامه)
+        exe_path, _ = QFileDialog.getOpenFileName(self, "انتخاب فایل اجرایی برنامه", "", "All Files (*)")
+        if not exe_path:
+            return
+
+        # 2. انتخاب آیکون (می‌تواند از گوشی یا کامپیوتر باشد)
+        icon_path, _ = QFileDialog.getOpenFileName(self, "انتخاب آیکون برنامه", "", "Images (*.png *.jpg *.ico *.jpeg)")
+        
+        # اگر کاربر آیکون انتخاب نکرد، از آیکون پیش‌فرض استفاده می‌شود
+        if not icon_path:
+            icon_path = None 
+
+        self.create_app_icon(exe_path, icon_path)
+
+    def create_app_icon(self, exe_path, icon_path):
+        """ساخت ویجت آیکون با انیمیشن و صدا"""
+        # کانتینر برای آیکون و متن
+        container = QWidget()
+        container.setFixedSize(120, 160)
+        layout = QVBoxLayout(container)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        # دکمه آیکون
+        btn = QPushButton()
+        btn.setFixedSize(100, 100)
+        
+        # تنظیم آیکون
+        if icon_path:
+            btn.setIcon(QIcon(icon_path))
+            btn.setIconSize(QSize(80, 80))
+            btn.setStyleSheet("QPushButton { border: none; background: transparent; }")
+        else:
+            # اگر آیکون نبود، یک دایره رنگی با حرف اول برنامه بساز
+            btn.setText(os.path.basename(exe_path)[0].upper())
+            btn.setStyleSheet("QPushButton { border-radius: 50px; background-color: #4a4e69; color: white; font-size: 40px; border: 2px solid white; }")
+
+        # --- افکت‌های هاور و کلیک ---
+        btn.enterEvent = lambda e: self.on_hover_enter(btn)
+        btn.leaveEvent = lambda e: self.on_hover_leave(btn)
+        btn.clicked.connect(lambda: self.launch_app(exe_path))
+
+        # متن زیر آیکون
+        label = QLabel(os.path.basename(exe_path))
+        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        label.setStyleSheet("color: white; font-size: 12px; font-weight: bold; background: transparent;")
+        label.setWordWrap(True)
+
+        layout.addWidget(btn)
+        layout.addWidget(label)
+        
+        self.icons_layout.addWidget(container)
+        self.app_widgets.append(container)
+
+        # انیمیشن ورود اولیه (Fade in + Slide up)
+        effect = QGraphicsOpacityEffect(container)
+        container.setGraphicsEffect(effect)
+        
+        self.anim_entry_pos = QPropertyAnimation(container, b"pos")
+        self.anim_entry_pos.setDuration(400)
+        self.anim_entry_pos.setStartValue(container.pos() + QPoint(0, 50))
+        self.anim_entry_pos.setEndValue(container.pos())
+        self.anim_entry_pos.setEasingCurve(QEasingCurve.Type.OutBack)
+
+        self.anim_entry_opacity = QPropertyAnimation(effect, b"opacity")
+        self.anim_entry_opacity.setDuration(400)
+        self.anim_entry_opacity.setStartValue(0.0)
+        self.anim_entry_opacity.setEndValue(1.0)
+
+        self.group_entry = QParallelAnimationGroup()
+        self.group_entry.addAnimation(self.anim_entry_pos)
+        self.group_entry.addAnimation(self.anim_entry_opacity)
+        self.group_entry.start()
+
+    def on_hover_enter(self, btn):
+        """انیمیشن بزرگ شدن و افکت درخشش هنگام هاور"""
+        # پخش صدا (اگر فایل وجود داشته باشد)
+        if self.hover_sound.status() != QSoundEffect.Status.Error:
+            self.hover_sound.play()
+
+        # انیمیشن مقیاس (بزرگ شدن)
+        anim = QPropertyAnimation(btn, b"geometry")
+        anim.setDuration(200)
+        anim.setEndValue(btn.geometry().adjusted(-10, -10, 10, 10)) # بزرگتر شود
+        anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        anim.start()
+        btn.setProperty("anim", anim) # جلوگیری از حذف شدن توسط گاربج‌کالکتور
+
+        # افکت درخشش (سایه)
+        shadow = QGraphicsDropShadowEffect()
+        shadow.setBlurRadius(30)
+        shadow.setColor(QColor(0, 150, 255))
+        shadow.setOffset(0, 0)
+        btn.setGraphicsEffect(shadow)
+
+    def on_hover_leave(self, btn):
+        """برگرداندن آیکون به حالت اول"""
+        anim = QPropertyAnimation(btn, b"geometry")
+        anim.setDuration(200)
+        anim.setEndValue(btn.geometry().adjusted(10, 10, -10, -10)) # کوچک‌تر شود
+        anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        anim.start()
+        btn.setProperty("anim", anim)
+
+        btn.setGraphicsEffect(None) # حذف سایه
+
+    def launch_app(self, exe_path):
+        """اجرای برنامه انتخاب شده"""
+        if self.click_sound.status() != QSoundEffect.Status.Error:
+            self.click_sound.play()
+        
+        try:
+            # اجرای برنامه به صورت مستقل از لانچر
+            subprocess.Popen([exe_path], shell=True)
+        except Exception as e:
+            print(f"خطا در اجرای برنامه: {e}")
+
+if __name__ == "__main__":
+    app = QApplication(sys.argv)
+    window = PS4Launcher()
+    window.show()
+    sys.exit(app.exec())
