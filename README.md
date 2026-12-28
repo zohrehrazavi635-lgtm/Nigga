@@ -1,3 +1,11 @@
+# Projects
+
+## ASHEN REALM — 3D Soulslike Prototype
+
+A third-person dark-fantasy action game built with Three.js. Open the [game folder](ashen-realm/) or read its [controls and setup guide](ashen-realm/README.md). Enable GitHub Pages to play it in a browser.
+
+---
+
 # NEXUS OS
 
 A lightweight desktop environment simulation built with plain HTML, CSS, and JavaScript. It runs directly in a modern browser with no build tools or dependencies.
