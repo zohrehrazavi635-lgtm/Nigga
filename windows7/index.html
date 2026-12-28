@@ -34,6 +34,62 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}
 #browserUrl{flex:1;min-width:100px;padding:7px;border:1px solid #b7cbd8;border-radius:4px;direction:ltr}#browserFrame{width:100%;height:100%;border:0;background:white}
 #terminal{height:100%;min-height:250px;background:#101b25;color:#d4f4d8;padding:12px;font:13px Consolas,monospace;overflow:auto;direction:ltr}#termLog{white-space:pre-wrap}#termInput{width:100%;border:0;outline:0;background:transparent;color:#e3ffe5;font:inherit;direction:ltr}
 @media(max-width:650px){.win{width:94vw!important;height:76vh!important;left:3vw!important;top:6vh!important}.explorer{grid-template-columns:112px 1fr}.nav{font-size:11px;padding:5px}.di{width:72px;height:73px}.di .ico{font-size:30px}#startMenu{height:75vh}#bar{height:48px}}
+
+/* Web OS 3.0 visual redesign */
+:root{--glass:rgba(15,22,38,.88);--line:#ffffff22;--accent:#8b7cff;--text:#f4f2ff;--panel:#171b2b;--ink:#e8e7f3}
+body{background:#0b0d17;color:#f4f2ff;font-family:Inter,"Segoe UI",Tahoma,sans-serif}
+#desk{inset:0 0 58px;background:radial-gradient(ellipse at 75% 15%,#34305f 0,transparent 38%),radial-gradient(ellipse at 15% 80%,#173b55 0,transparent 42%),linear-gradient(135deg,#0b1020,#17152a 55%,#0b1725)}
+#desk:before{width:75vw;opacity:.5;background:radial-gradient(circle,#8c7cff22,transparent 65%)}
+#wallmark{font-size:clamp(110px,22vw,260px);opacity:.045;filter:none}
+.di{width:94px;height:88px;border-radius:12px;text-shadow:0 2px 6px #000;font-size:12px}
+.di:hover,.di.sel{background:#ffffff17;border:1px solid #ffffff30;backdrop-filter:blur(12px)}
+.di .ico{font-size:34px;filter:none}
+#bar{height:58px;left:12px;right:12px;bottom:10px;border:1px solid #ffffff20;border-radius:18px;padding:7px 12px;background:#111827d9;backdrop-filter:blur(24px);box-shadow:0 12px 40px #0008}
+#startBtn{width:43px;height:43px;border-radius:13px;border:1px solid #ffffff28;background:linear-gradient(145deg,#8c7cff,#5269c8);font-size:23px;box-shadow:0 5px 18px #7167df55}
+.task{height:39px;border-radius:11px;background:#ffffff0b;border:1px solid #ffffff16;color:#f4f2ff}
+.task.active{background:#8275ff35;border-color:#a89eff;box-shadow:inset 0 0 0 1px #8b7cff22}
+#tray{color:#f4f2ff}#clock{font-weight:650}
+#startMenu{bottom:76px;left:12px;width:min(560px,96vw);height:min(580px,78vh);padding:16px;border-radius:18px;background:#171b2bf2;color:#f4f2ff;border:1px solid #ffffff24;box-shadow:0 24px 70px #000b;backdrop-filter:blur(28px)}
+#startLeft{border-color:#ffffff18}#startLeft h3{color:#b9b4ff}
+#startApps button,.rightLink{color:#ecebff;border-radius:9px;padding:10px}
+#startApps button:hover,.rightLink:hover{background:#ffffff14}
+#startSearch{background:#0c1020;color:white;border:1px solid #ffffff24;border-radius:10px;padding:11px}
+#avatar{background:linear-gradient(135deg,#8b7cff,#3e9ab4);border:0}
+#quick{bottom:74px;background:#171b2bf2;color:#f4f2ff;border:1px solid #ffffff24;border-radius:15px;backdrop-filter:blur(20px)}
+#quick button{background:#ffffff0d;color:#f4f2ff;border:1px solid #ffffff20;border-radius:9px}
+.win{border:1px solid #ffffff24;border-radius:14px;background:#151a29;color:#f4f2ff;box-shadow:0 22px 65px #0009;backdrop-filter:blur(20px)}
+.wtitlebar{height:43px;background:#20263a;border-bottom:1px solid #ffffff16;color:#f4f2ff;padding:0 11px}
+.wname{text-shadow:none}.wctl{background:#ffffff0d;color:#f4f2ff;border:1px solid #ffffff1c;border-radius:7px}
+.wctl.close{background:#d64e63;color:white;border:0}
+.wbody{background:#101625;color:#e9e8f5}
+.menurow,.toolbar{background:#171e30;color:#e9e8f5;border-color:#ffffff18}
+.toolbar button,.softbtn{background:#242d44;color:#f4f2ff;border:1px solid #ffffff20;border-radius:8px}
+.toolbar button:hover,.softbtn:hover{background:#343e5c}
+.explorer{background:#101625}.nav{background:#171e30;color:#d9d8ed;border-color:#ffffff18}
+.nav div:hover,.nav div.active{background:#ffffff12}
+.filetile{border-radius:10px;color:#e9e8f5}.filetile:hover{background:#ffffff10;border-color:#ffffff22}
+#noteArea{background:#101625;color:#e9e8f5}
+.calc input,.calcgrid button{background:#171e30;color:#f4f2ff;border-color:#ffffff1c;border-radius:9px}
+.paintbar{background:#171e30;color:#f4f2ff;border-color:#ffffff18}
+.paintbar button{background:#242d44;color:#fff;border-color:#ffffff20;border-radius:8px}
+.settingcard,.appcard{background:#171e30;color:#f4f2ff;border:1px solid #ffffff17;border-radius:12px}
+.settingcard p{color:#aaaac4}
+.settingcard select,.settingcard input{background:#0d1322;color:#f4f2ff;border:1px solid #ffffff24;border-radius:7px;padding:6px}
+#browserUrl{background:#0d1322;color:#fff;border-color:#ffffff24}
+#terminal{background:#080d16;color:#c5f6d2}
+#context{background:#171b2b;color:#f4f2ff;border-color:#ffffff22;border-radius:10px}
+#context button{color:#f4f2ff;border-radius:7px}#context button:hover{background:#ffffff14}
+#toast{background:#222943;color:#fff;border:1px solid #ffffff2b;border-radius:11px}
+#lock{background:radial-gradient(ellipse at 50% 20%,#363064,#0a1020 70%)}
+#lock button{background:#8b7cff;color:#fff;border:0;border-radius:10px}
+#virtualMouse{position:fixed;left:0;top:0;width:19px;height:19px;z-index:50000;pointer-events:none;display:none;transform:translate(-3px,-3px);filter:drop-shadow(0 2px 3px #000);font-size:21px}
+#virtualMouse.show{display:block}
+#ramMeter{height:8px;border-radius:9px;background:#ffffff18;overflow:hidden;margin:9px 0}
+#ramFill{height:100%;width:4%;background:linear-gradient(90deg,#65d6c6,#8b7cff);border-radius:9px;transition:width .25s}
+.memoryStat{padding:12px;border:1px solid #ffffff18;background:#ffffff08;border-radius:11px}
+.memoryActions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+@media(max-width:650px){#bar{left:6px;right:6px;bottom:6px;border-radius:14px}.win{border-radius:13px}.di{width:76px;height:76px}}
+
 </style></head>
 <body>
 <div id="desk"><div id="wallmark">✦</div><div id="desktopIcons">
@@ -48,12 +104,12 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const desk=$('#desk'),taskList=$('#taskList'),startMenu=$('#startMenu'),ctx=$('#context');
 const state={wins:new Map(),z:30,active:null,apps:[],files:[],theme:'aero',sound:true};
 const builtins=[
-['computer','Computer','🖥️'],['explorer','File Explorer','📁'],['apps','App Manager','🧩'],['notepad','Notepad','📝'],['paint','Paint','🎨'],['calculator','Calculator','🧮'],['browser','Browser','🌐'],['terminal','Terminal','⌨️'],['calendar','Calendar','📅'],['settings','Settings','⚙️'],['taskmgr','Task Manager','▤'],['recycle','Recycle Bin','🗑️'],['about','About Web OS','🪟']
+['computer','Computer','🖥️'],['explorer','File Explorer','📁'],['apps','App Manager','🧩'],['notepad','Notepad','📝'],['paint','Paint','🎨'],['calculator','Calculator','🧮'],['browser','Browser','🌐'],['terminal','Terminal','⌨️'],['calendar','Calendar','📅'],['settings','Settings','⚙️'],['taskmgr','Task Manager','▤'],['recycle','Recycle Bin','🗑️'],['about','About Web OS','🪟'],['memory','Memory Center','💾']
 ];
 const title=id=>(builtins.find(a=>a[0]===id)||state.apps.find(a=>a.id===id)||[])[1]||id;
 const ico=id=>(builtins.find(a=>a[0]===id)||state.apps.find(a=>a.id===id)||[])[2]||'📦';
 function toast(msg){let e=$('#toast');e.textContent=msg;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2800)}
-function db(){return new Promise((resolve,reject)=>{let r=indexedDB.open('Win7WebOS',1);r.onupgradeneeded=()=>{let d=r.result;if(!d.objectStoreNames.contains('apps'))d.createObjectStore('apps',{keyPath:'id'});if(!d.objectStoreNames.contains('files'))d.createObjectStore('files',{keyPath:'id'})};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+function db(){return new Promise((resolve,reject)=>{let r=indexedDB.open('Win7WebOS',2);r.onupgradeneeded=()=>{let d=r.result;if(!d.objectStoreNames.contains('apps'))d.createObjectStore('apps',{keyPath:'id'});if(!d.objectStoreNames.contains('files'))d.createObjectStore('files',{keyPath:'id'});if(!d.objectStoreNames.contains('memory'))d.createObjectStore('memory',{keyPath:'id'})};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
 async function store(name,mode,fn){let d=await db();return new Promise((resolve,reject)=>{let tx=d.transaction(name,mode),s=tx.objectStore(name),req=fn(s);if(req){req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)}else{tx.oncomplete=()=>resolve(true);tx.onerror=()=>reject(tx.error)}})}
 const all=(name)=>store(name,'readonly',s=>s.getAll());
 const put=(name,v)=>store(name,'readwrite',s=>s.put(v));
@@ -64,7 +120,7 @@ function bodyFor(id){if(id==='computer'||id==='explorer'||id==='recycle')return 
 if(id==='notepad')return '<div class="menurow">File　 Edit　 Format　 View　 Help <span style="margin-right:auto">Autosave</span></div><textarea id="noteArea" placeholder="Start typing…"></textarea>';
 if(id==='calculator')return '<div class="calc"><input id="calcDisplay" value="0" readonly><div class="calcgrid">'+['C','⌫','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','±','0','.','='].map(k=>'<button data-calc="'+k+'">'+k+'</button>').join('')+'</div></div>';
 if(id==='paint')return '<div class="paintbar"><label>Color <input id="paintColor" type="color" value="#193b72"></label><label>Brush <input id="paintSize" type="range" min="1" max="40" value="6"></label><button id="paintClear">Clear canvas</button><button id="paintSave">Save PNG</button></div><canvas id="paintCanvas" width="1200" height="700"></canvas>';
-if(id==='settings')return '<h2>Settings</h2><div class="settingsgrid"><div class="settingcard"><h3>🎨 Personalization</h3><p>Desktop wallpaper and appearance</p><select id="themeSelect"><option value="aero">Aero blue</option><option value="sunset">Sunset</option><option value="night">Midnight</option><option value="forest">Forest</option><option value="light">Light</option></select></div><div class="settingcard"><h3>🔔 Notifications</h3><p>Desktop notification sounds and messages</p><label><input id="notifyToggle" type="checkbox" checked> Enable notifications</label></div><div class="settingcard"><h3>🧹 Storage</h3><p id="storageInfo">Calculating…</p><button class="softbtn" id="clearNotes">Clear saved notes</button></div><div class="settingcard"><h3>🛡️ App security</h3><p>Imported apps run in sandboxed frames without direct access to the parent desktop.</p><span>Sandbox: enabled</span></div><div class="settingcard"><h3>🖥 Display</h3><p>Responsive browser desktop</p><button class="softbtn" id="fullscreen">Toggle fullscreen</button></div><div class="settingcard"><h3>ℹ️ System</h3><p>Web OS 2.0 · browser edition</p></div></div>';
+if(id==='settings')return '<h2>Settings</h2><div class="settingsgrid"><div class="settingcard"><h3>🎨 Personalization</h3><p>Desktop wallpaper and appearance</p><select id="themeSelect"><option value="aero">Aero blue</option><option value="sunset">Sunset</option><option value="night">Midnight</option><option value="forest">Forest</option><option value="light">Light</option></select></div><div class="settingcard"><h3>🔔 Notifications</h3><p>Desktop notification sounds and messages</p><label><input id="notifyToggle" type="checkbox" checked> Enable notifications</label></div><div class="settingcard"><h3>🧹 Storage</h3><p id="storageInfo">Calculating…</p><button class="softbtn" id="clearNotes">Clear saved notes</button></div><div class="settingcard"><h3>🛡️ App security</h3><p>Imported apps run in sandboxed frames without direct access to the parent desktop.</p><span>Sandbox: enabled</span></div><div class="settingcard"><h3>🖥 Display</h3><p>Responsive browser desktop</p><button class="softbtn" id="fullscreen">Toggle fullscreen</button></div><div class="settingcard"><h3>💾 Memory Center</h3><p>HTML memory file and virtual RAM manager.</p><button class="softbtn" id="openMemory">Open Memory Center</button></div><div class="settingcard"><h3>ℹ️ System</h3><p>Web OS 3.0 · browser edition</p></div></div>';
 if(id==='apps')return '<h2>App Manager</h2><p>Install HTML and JavaScript apps from your device. Installed apps are saved in this browser.</p><div class="toolbar"><button id="pickApps">＋ Install app (.html / .htm / .js)</button><input id="appFiles" type="file" accept=".html,.htm,.js,text/html,text/javascript" multiple hidden></div><p style="font-size:12px;color:#61798a">Only install code you trust. Imported programs execute inside an isolated sandbox. Browser security restrictions still apply.</p><h3>Installed apps</h3><div id="installedApps" class="appcards"></div>';
 if(id==='browser')return '<div class="toolbar"><button id="browserBack">←</button><button id="browserHome">⌂</button><input id="browserUrl" placeholder="https://example.com" value="https://example.com"><button id="browserGo">Go</button></div><iframe id="browserFrame" title="Browser content" sandbox="allow-forms allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe><p style="font-size:11px;color:#667;margin:3px">Some websites block being shown inside another page.</p>';
 if(id==='terminal')return '<div id="terminal"><div id="termLog">Web OS Terminal 2.0<br>Type "help" to see commands.<br><br></div><div style="display:flex;gap:7px"><span>webos&gt;</span><input id="termInput" autocomplete="off" spellcheck="false"></div></div>';
@@ -86,7 +142,7 @@ if(id==='notepad'){let a=w.querySelector('#noteArea');a.value=localStorage.getIt
 if(id==='calculator'){let d=w.querySelector('#calcDisplay'),v='0',hold=null,op=null,next=false;w.querySelectorAll('[data-calc]').forEach(b=>b.onclick=()=>{let k=b.dataset.calc;if(k==='C'){v='0';hold=null;op=null}else if(k==='⌫')v=v.length>1?v.slice(0,-1):'0';else if(k==='±')v=String(-Number(v));else if(k==='%')v=String(Number(v)/100);else if(['+','−','×','÷'].includes(k)){hold=Number(v);op=k;next=true}else if(k==='='){let n=Number(v);if(op==='+')v=String(hold+n);if(op==='−')v=String(hold-n);if(op==='×')v=String(hold*n);if(op==='÷')v=n?String(hold/n):'Error';hold=null;op=null;next=true}else{if(next){v='0';next=false}v=v==='0'&&k!=='.'?k:v+k}d.value=v})}
 if(id==='paint'){let c=w.querySelector('#paintCanvas'),x=c.getContext('2d'),down=false;function p(e){let r=c.getBoundingClientRect();return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]}c.onpointerdown=e=>{down=true;c.setPointerCapture(e.pointerId);let q=p(e);x.beginPath();x.moveTo(...q)};c.onpointermove=e=>{if(!down)return;let q=p(e);x.strokeStyle=w.querySelector('#paintColor').value;x.lineWidth=w.querySelector('#paintSize').value;x.lineCap='round';x.lineJoin='round';x.lineTo(...q);x.stroke()};c.onpointerup=()=>down=false;w.querySelector('#paintClear').onclick=()=>x.clearRect(0,0,c.width,c.height);w.querySelector('#paintSave').onclick=()=>{let a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='webos-paint.png';a.click()}}
 if(id==='apps'){w.querySelector('#pickApps').onclick=()=>w.querySelector('#appFiles').click();w.querySelector('#appFiles').onchange=e=>installFiles(e.target.files);renderInstalled(w)}
-if(id==='settings'){let s=w.querySelector('#themeSelect');s.value=state.theme;s.onchange=()=>setTheme(s.value);w.querySelector('#notifyToggle').checked=state.sound;w.querySelector('#notifyToggle').onchange=e=>state.sound=e.target.checked;w.querySelector('#clearNotes').onclick=()=>{localStorage.removeItem('webos-note');toast('Saved notes cleared')};w.querySelector('#fullscreen').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();w.querySelector('#storageInfo').textContent=state.apps.length+' installed apps · '+state.files.length+' virtual files'}
+if(id==='settings'){let s=w.querySelector('#themeSelect');s.value=state.theme;s.onchange=()=>setTheme(s.value);w.querySelector('#notifyToggle').checked=state.sound;w.querySelector('#notifyToggle').onchange=e=>state.sound=e.target.checked;w.querySelector('#clearNotes').onclick=()=>{localStorage.removeItem('webos-note');toast('Saved notes cleared')};w.querySelector('#fullscreen').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();w.querySelector('#storageInfo').textContent=state.apps.length+' installed apps · '+state.files.length+' virtual files';w.querySelector('#openMemory').onclick=()=>openWindow('memory')}
 if(id==='browser'){let frame=w.querySelector('#browserFrame'),url=w.querySelector('#browserUrl');let go=()=>{let u=url.value.trim();if(!/^https?:\/\//i.test(u))u='https://'+u;url.value=u;frame.src=u};w.querySelector('#browserGo').onclick=go;url.onkeydown=e=>{if(e.key==='Enter')go()};w.querySelector('#browserHome').onclick=()=>{url.value='https://example.com';go()};w.querySelector('#browserBack').onclick=()=>{try{frame.contentWindow.history.back()}catch{}};go()}
 if(id==='terminal')wireTerminal(w);
 if(id==='calendar'){let d=new Date();w.querySelector('#calendarView').innerHTML='<h3>'+d.toLocaleDateString(undefined,{month:'long',year:'numeric'})+'</h3>'+d.toLocaleDateString(undefined,{dateStyle:'full'})+'<p>Local browser calendar</p>'}
@@ -108,6 +164,84 @@ function setTheme(t){state.theme=t;let bg={aero:'radial-gradient(ellipse at 50% 
 function showContext(x,y,items){ctx.innerHTML=items.map((it,i)=>'<button data-ci="'+i+'">'+it[0]+'</button>').join('');ctx.style.display='block';ctx.style.left=Math.min(x,innerWidth-205)+'px';ctx.style.top=Math.min(y,innerHeight-180)+'px';ctx.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{ctx.style.display='none';items[i][1]()})}
 desk.addEventListener('contextmenu',e=>{if(e.target.closest('.win,.di'))return;e.preventDefault();showContext(e.clientX,e.clientY,[['Refresh desktop',()=>toast('Desktop refreshed')],['New folder',async()=>{let name=prompt('Folder name');if(name){let f={id:'f'+Date.now(),name,kind:'folder',deleted:false};state.files.push(f);await put('files',f);toast('Folder created')}}],['Personalize',()=>openWindow('settings')],['App Manager',()=>openWindow('apps')]])});
 $$('.di').forEach(el=>{el.ondblclick=()=>launch(el.dataset.open);el.onclick=()=>{$$('.di').forEach(x=>x.classList.remove('sel'));el.classList.add('sel')}});$('#startBtn').onclick=()=>startMenu.classList.toggle('show');document.addEventListener('pointerdown',e=>{if(!startMenu.contains(e.target)&&e.target!==$('#startBtn'))startMenu.classList.remove('show');if(!$('#quick').contains(e.target)&&e.target!==$('#tray'))$('#quick').classList.remove('show');if(!ctx.contains(e.target))ctx.style.display='none'});$('#startSearch').oninput=e=>{let q=e.target.value.toLowerCase();$('#startApps').querySelectorAll('button').forEach(b=>b.style.display=b.textContent.toLowerCase().includes(q)?'block':'none')};$('#tray').onclick=()=>{$('#quick').classList.toggle('show');$('#quickTime').textContent=new Date().toLocaleString()};$('#themeQuick').onclick=()=>setTheme(state.theme==='aero'?'sunset':'aero');$('#soundQuick').onclick=()=>{state.sound=!state.sound;toast('Notifications '+(state.sound?'enabled':'muted'))};$('#openSettings').onclick=()=>openWindow('settings');$('#lockBtn').onclick=()=>{$('#startMenu').classList.remove('show');$('#lock').classList.add('show')};$('#unlockBtn').onclick=()=>$('#lock').classList.remove('show');function tick(){let d=new Date();$('#clock').textContent=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});$('#date').textContent=d.toLocaleDateString();$('#lockClock').textContent=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}tick();setInterval(tick,1000);
+
+/* --- Web OS 3.0: virtual RAM, HTML memory, touch mouse and app runtime fixes --- */
+state.ramGB=Number(localStorage.getItem('webos-ram-gb')||'2');
+state.lastMemorySave=0;
+const originalBodyFor=bodyFor;
+bodyFor=function(id){
+ if(id==='memory')return '<h2>💾 Memory Center</h2><p>Persistent HTML memory for this desktop, plus a simulated RAM budget.</p><div class="settingsgrid"><div class="memoryStat"><b>Virtual RAM</b><div style="font-size:25px;margin:8px 0"><span id="ramUsed">--</span> / <span id="ramTotal">--</span></div><div id="ramMeter"><div id="ramFill"></div></div><label>RAM capacity　<select id="ramChoice"><option value="1">1 GB</option><option value="2">2 GB</option><option value="4">4 GB</option><option value="8">8 GB</option></select></label><p>Simulated memory budget. Browser memory remains controlled by the browser.</p></div><div class="memoryStat"><b>HTML memory file</b><p id="memoryStatus">Preparing memory file…</p><p id="diskStatus">Checking browser storage…</p></div></div><div class="memoryActions"><button class="softbtn" id="saveMemory">Save memory now</button><button class="softbtn" id="exportMemory">Export Memory.html</button><button class="softbtn" id="importMemory">Import Memory.html</button><input id="memoryFile" type="file" accept=".html,.htm,text/html" hidden></div><h3>What is saved?</h3><p>Installed apps and their code, virtual files, folders, notes, desktop theme and RAM setting. The memory is stored locally in this browser as an HTML document inside IndexedDB.</p><p style="color:#aab1c9;font-size:12px">Browser storage can be cleared by browser settings. Export a copy of Memory.html for backup or moving to another device.</p>';
+ return originalBodyFor(id);
+};
+const originalWire=wire;
+wire=async function(id,w){
+ await originalWire(id,w);
+ if(id==='memory'){
+  const choice=w.querySelector('#ramChoice');choice.value=String(state.ramGB);
+  choice.onchange=()=>{state.ramGB=Number(choice.value);localStorage.setItem('webos-ram-gb',String(state.ramGB));updateMemoryPanel(w);saveMemoryHTML()};
+  w.querySelector('#saveMemory').onclick=async()=>{await saveMemoryHTML();updateMemoryPanel(w);toast('HTML memory saved')};
+  w.querySelector('#exportMemory').onclick=async()=>{const html=await makeMemoryHTML();downloadBlob(new Blob([html],{type:'text/html;charset=utf-8'}),'Memory.html')};
+  w.querySelector('#importMemory').onclick=()=>w.querySelector('#memoryFile').click();
+  w.querySelector('#memoryFile').onchange=async e=>{const file=e.target.files[0];if(file)await importMemoryHTML(await file.text(),w)};
+  updateMemoryPanel(w);
+ }
+};
+function memoryPayload(){return {format:'WebOS-Memory-1',savedAt:new Date().toISOString(),theme:state.theme,ramGB:state.ramGB,note:localStorage.getItem('webos-note')||'',apps:state.apps,files:state.files};}
+async function makeMemoryHTML(){
+ const payload=memoryPayload(),json=JSON.stringify(payload).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
+ return '<!doctype html><html lang="en"><meta charset="utf-8"><title>Web OS Memory</title><body><h1>Web OS Memory Backup</h1><p>This file contains a portable backup of your Web OS apps, files, notes and settings.</p><script type="application/json" id="webos-memory">'+json+'<'+'/script></body></html>';
+}
+async function saveMemoryHTML(){
+ try{const html=await makeMemoryHTML();await put('memory',{id:'memory.html',name:'Memory.html',mime:'text/html',content:html,updated:Date.now()});state.lastMemorySave=Date.now();return true}catch(e){console.warn(e);return false}
+}
+function downloadBlob(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)}
+async function importMemoryHTML(html,w){
+ try{
+  const doc=new DOMParser().parseFromString(html,'text/html'),node=doc.getElementById('webos-memory');if(!node)throw new Error('Memory data not found');
+  const data=JSON.parse(node.textContent);if(data.format!=='WebOS-Memory-1')throw new Error('Unsupported memory format');
+  if(!confirm('Import this memory? Current apps and files with matching IDs may be replaced.'))return;
+  state.apps=Array.isArray(data.apps)?data.apps:[];state.files=Array.isArray(data.files)?data.files:[];
+  for(const a of state.apps)await put('apps',a);
+  for(const f of state.files)await put('files',f);
+  localStorage.setItem('webos-note',data.note||'');state.ramGB=[1,2,4,8].includes(Number(data.ramGB))?Number(data.ramGB):2;localStorage.setItem('webos-ram-gb',String(state.ramGB));setTheme(data.theme||'aero');
+  appList();await saveMemoryHTML();if(w){updateMemoryPanel(w);w.querySelector('#ramChoice').value=String(state.ramGB)}
+  toast('Memory imported successfully. Reloading desktop data…');
+  for(const id of [...state.wins.keys()])closeWindow(id);
+  openWindow('memory');
+ }catch(e){toast('Could not import memory: '+e.message)}
+}
+function estimatedRAM(){
+ const appBytes=state.apps.reduce((n,a)=>n+(a.code||'').length*2,0),fileBytes=state.files.reduce((n,f)=>n+(f.content||'').length*2+((f.name||'').length*2),0),windowBytes=state.wins.size*18*1024*1024;
+ return Math.max(42*1024*1024,appBytes+fileBytes+windowBytes+26*1024*1024);
+}
+async function updateMemoryPanel(w){
+ const used=estimatedRAM(),limit=state.ramGB*1024*1024*1024,pct=Math.min(100,used/limit*100);
+ if(w&&w.isConnected){w.querySelector('#ramUsed').textContent=(used/1024/1024).toFixed(0)+' MB';w.querySelector('#ramTotal').textContent=state.ramGB+' GB';w.querySelector('#ramFill').style.width=pct+'%';w.querySelector('#memoryStatus').textContent='Memory.html · '+(state.lastMemorySave?'Saved '+new Date(state.lastMemorySave).toLocaleTimeString():'Autosaving');}
+ if(w&&w.isConnected){try{const m=await all('memory'),html=m.find(x=>x.id==='memory.html');const est=navigator.storage?.estimate?await navigator.storage.estimate():null;w.querySelector('#diskStatus').textContent=(html?'HTML memory stored · ':'HTML memory not yet saved · ')+(est&&est.quota?('Browser storage '+(est.usage/1024/1024).toFixed(1)+' MB / '+(est.quota/1024/1024).toFixed(0)+' MB'):'storage estimate unavailable')}catch{}}
+}
+function fixAppDocument(code){
+ const safe=JSON.stringify(code).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
+ return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:16px system-ui;margin:16px;color:#182f42}button{padding:7px 12px}</style></head><body><script>const source='+safe+';const s=document.createElement("script");s.textContent=source;document.body.appendChild(s);<'+'/script></body></html>';
+}
+jsDocument=fixAppDocument;
+const vm=document.createElement('div');vm.id='virtualMouse';vm.textContent='↖';document.body.appendChild(vm);
+let lastTouch={target:null,time:0};
+document.addEventListener('pointermove',e=>{if(e.pointerType==='touch'||vm.classList.contains('show')){vm.style.left=e.clientX+'px';vm.style.top=e.clientY+'px';vm.classList.add('show')}},{passive:true});
+document.addEventListener('pointerdown',e=>{
+ if(e.pointerType!=='touch')return;
+ vm.style.left=e.clientX+'px';vm.style.top=e.clientY+'px';vm.classList.add('show');
+ const target=e.target.closest('.di,.filetile,.task,.appcard,.rightLink,[data-launch]');
+ if(!target)return;
+ const now=Date.now();
+ if(lastTouch.target===target&&now-lastTouch.time<430){target.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true,view:window}));lastTouch={target:null,time:0}}
+ else lastTouch={target,time:now};
+},{passive:true});
+document.addEventListener('pointerup',e=>{if(e.pointerType==='touch')setTimeout(()=>vm.classList.remove('show'),900)},{passive:true});
+const oldSetTheme=setTheme;
+setTheme=function(t){oldSetTheme(t);if(typeof saveMemoryHTML==='function')setTimeout(saveMemoryHTML,80)};
+setInterval(async()=>{if(document.visibilityState==='hidden')return;await saveMemoryHTML();const m=state.wins.get('memory');if(m)updateMemoryPanel(m.el)},5000);
+setInterval(()=>{const t=state.wins.get('taskmgr');if(t)renderProcesses(t.el)},2000);
+
 async function boot(){try{state.apps=await all('apps');state.files=await all('files')}catch(e){toast('Browser storage unavailable. Try a modern browser.')};appList();setTheme(localStorage.getItem('webos-theme')||'aero');openWindow('about')}boot();
 })();
 </script></body></html>
