@@ -186,7 +186,7 @@ wire=async function(id,w){
   updateMemoryPanel(w);
  }
 };
-function memoryPayload(){return {format:'WebOS-Memory-1',savedAt:new Date().toISOString(),theme:state.theme,ramGB:state.ramGB,note:localStorage.getItem('webos-note')||'',apps:state.apps,files:state.files};}
+function memoryPayload(){return {format:'WebOS-Memory-1',savedAt:new Date().toISOString(),theme:state.theme,ramGB:state.ramGB,note:localStorage.getItem('webos-note')||'',apps:state.apps,files:state.files,windows:[...state.wins.keys()]};}
 async function makeMemoryHTML(){
  const payload=memoryPayload(),json=JSON.stringify(payload).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
  return '<!doctype html><html lang="en"><meta charset="utf-8"><title>Web OS Memory</title><body><h1>Web OS Memory Backup</h1><p>This file contains a portable backup of your Web OS apps, files, notes and settings.</p><script type="application/json" id="webos-memory">'+json+'<'+'/script></body></html>';
@@ -242,6 +242,6 @@ setTheme=function(t){oldSetTheme(t);if(typeof saveMemoryHTML==='function')setTim
 setInterval(async()=>{if(document.visibilityState==='hidden')return;await saveMemoryHTML();const m=state.wins.get('memory');if(m)updateMemoryPanel(m.el)},5000);
 setInterval(()=>{const t=state.wins.get('taskmgr');if(t)renderProcesses(t.el)},2000);
 
-async function boot(){try{state.apps=await all('apps');state.files=await all('files')}catch(e){toast('Browser storage unavailable. Try a modern browser.')};appList();setTheme(localStorage.getItem('webos-theme')||'aero');openWindow('about')}boot();
+async function boot(){try{state.apps=await all('apps');state.files=await all('files')}catch(e){toast('Browser storage unavailable. Try a modern browser.')};appList();setTheme(localStorage.getItem('webos-theme')||'aero');let restored=[];try{const saved=(await all('memory')).find(x=>x.id==='memory.html');if(saved){const node=new DOMParser().parseFromString(saved.content,'text/html').getElementById('webos-memory');if(node){const data=JSON.parse(node.textContent);if(data.note!==undefined)localStorage.setItem('webos-note',data.note||'');if([1,2,4,8].includes(Number(data.ramGB))){state.ramGB=Number(data.ramGB);localStorage.setItem('webos-ram-gb',String(state.ramGB))}if(data.theme)setTheme(data.theme);restored=Array.isArray(data.windows)?data.windows:[]}}}catch(e){console.warn('Memory restore:',e)}if(restored.length){for(const id of restored){if(builtins.some(a=>a[0]===id)||state.apps.some(a=>a.id===id))openWindow(id)}}else openWindow('about')}boot();
 })();
 </script></body></html>
