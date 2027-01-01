@@ -34,7 +34,8 @@ public class MainActivity extends Activity {
     EditText input;
     TextView status, title;
     boolean dark=false, hosting=false, connected=false;
-    String nickname="کاربر", profileId="", profilePhoto="", wallpaperUri="";\n    org.json.JSONArray savedSpaces=new org.json.JSONArray(), savedContacts=new org.json.JSONArray();
+    String nickname="کاربر", profileId="", profilePhoto="", wallpaperUri="";
+    org.json.JSONArray savedSpaces=new org.json.JSONArray(), savedContacts=new org.json.JSONArray();
     ServerSocket server;
     Socket client;
     PrintWriter clientOut;
@@ -55,7 +56,8 @@ public class MainActivity extends Activity {
         status=text(hosting?"● میزبان • "+localIp():connected?"● متصل به شبکه محلی":"● پیام‌رسان محلی",12,connected?0xff20a66a:muted);
         brand.addView(title);brand.addView(status);topBar.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
         Button search=button("⌕");search.setTextSize(24);search.setTextColor(ink);search.setBackground(shape(bg,40));search.setOnClickListener(v->searchDialog());topBar.addView(search,new LinearLayout.LayoutParams(46,46));
-        Button profile=button("👤");profile.setTextSize(18);profile.setTextColor(accent);profile.setBackground(shape(bg,40));profile.setOnClickListener(v->profileDialog());LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(46,46);pp.setMargins(8,0,0,0);topBar.addView(profile,pp);\n        Button settings=button("⚙");settings.setTextSize(20);settings.setTextColor(ink);settings.setBackground(shape(bg,40));settings.setOnClickListener(v->optionsDialog());LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(46,46);sp.setMargins(8,0,0,0);topBar.addView(settings,sp);
+        Button profile=button("👤");profile.setTextSize(18);profile.setTextColor(accent);profile.setBackground(shape(bg,40));profile.setOnClickListener(v->profileDialog());LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(46,46);pp.setMargins(8,0,0,0);topBar.addView(profile,pp);
+        Button settings=button("⚙");settings.setTextSize(20);settings.setTextColor(ink);settings.setBackground(shape(bg,40));settings.setOnClickListener(v->optionsDialog());LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(46,46);sp.setMargins(8,0,0,0);topBar.addView(settings,sp);
         root.addView(topBar);
         LinearLayout hero=new LinearLayout(this);hero.setOrientation(1);hero.setPadding(20,18,20,18);hero.setBackground(shape(dark?0xff263f58:0xffe3f1ff,22));
         TextView hello=text("ارتباط نزدیک، ساده و سریع",19,dark?Color.WHITE:0xff174a78);hello.setTypeface(null,Typeface.BOLD);hero.addView(hello);
@@ -108,7 +110,8 @@ public class MainActivity extends Activity {
         Button send=button("➤");send.setTextSize(20);send.setTextColor(Color.WHITE);send.setBackground(shape(accent,40));send.setOnClickListener(v->sendText());composer.addView(send);
         root.addView(composer);
         attachPanel=new LinearLayout(this);attachPanel.setPadding(6,4,6,8);attachPanel.setGravity(Gravity.CENTER);attachPanel.setVisibility(View.GONE);attachPanel.setBackgroundColor(card);
-        addAttach("عکس", "image/*");addAttach("ویدئو", "video/*");addAttach("GIF", "image/gif");\n        Button sticker=button("ساخت استیکر");sticker.setOnClickListener(v->pickSticker());attachPanel.addView(sticker);
+        addAttach("عکس", "image/*");addAttach("ویدئو", "video/*");addAttach("GIF", "image/gif");
+        Button sticker=button("ساخت استیکر");sticker.setOnClickListener(v->pickSticker());attachPanel.addView(sticker);
         Button loc=button("موقعیت");loc.setOnClickListener(v->shareLocation());attachPanel.addView(loc);
         Button poll=button("نظرسنجی");poll.setOnClickListener(v->createPoll());attachPanel.addView(poll);
         root.addView(attachPanel);
@@ -250,7 +253,8 @@ public class MainActivity extends Activity {
         LinearLayout bubble=new LinearLayout(this);bubble.setOrientation(1);bubble.setPadding(12,8,12,8);bubble.setBackground(shape(from.equals(nickname)?(dark?0xff244b68:0xffd8f3dc):card,20));bubble.setElevation(2);
         TextView who=text(from.equals(nickname)?"شما":from,11,accent);who.setTypeface(null,Typeface.BOLD);bubble.addView(who);
         if((type.equals("image")||type.equals("video")||type.equals("gif"))&&body.isEmpty()){bubble.addView(text("📎 رسانهٔ قبلی (برای کاهش مصرف حافظه ذخیره نشده)",13,muted));}
-        else if(type.equals("sticker")){try{byte[] bytes=android.util.Base64.decode(body,android.util.Base64.DEFAULT);android.graphics.Bitmap bm=BitmapFactory.decodeByteArray(bytes,0,bytes.length);ImageView im=new ImageView(this);im.setImageBitmap(bm);im.setAdjustViewBounds(true);im.setMaxHeight(220);bubble.addView(im);bubble.addView(text("استیکر",10,muted));}catch(Exception e){bubble.addView(text("🧩 استیکر",14,ink));}}\n        else if(type.equals("image")){
+        else if(type.equals("sticker")){try{byte[] bytes=android.util.Base64.decode(body,android.util.Base64.DEFAULT);android.graphics.Bitmap bm=BitmapFactory.decodeByteArray(bytes,0,bytes.length);ImageView im=new ImageView(this);im.setImageBitmap(bm);im.setAdjustViewBounds(true);im.setMaxHeight(220);bubble.addView(im);bubble.addView(text("استیکر",10,muted));}catch(Exception e){bubble.addView(text("🧩 استیکر",14,ink));}}
+        else if(type.equals("image")){
             try{byte[] bytes=android.util.Base64.decode(body,android.util.Base64.DEFAULT);android.graphics.Bitmap bm=BitmapFactory.decodeByteArray(bytes,0,bytes.length);ImageView im=new ImageView(this);im.setImageBitmap(bm);im.setAdjustViewBounds(true);im.setMaxHeight(280);bubble.addView(im);}catch(Exception e){bubble.addView(text("تصویر پیوست‌شده",14,ink));}
         } else if(type.equals("video")||type.equals("gif")){
             try{
