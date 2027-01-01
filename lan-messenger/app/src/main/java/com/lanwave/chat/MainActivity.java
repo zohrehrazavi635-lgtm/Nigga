@@ -148,16 +148,62 @@ public class MainActivity extends Activity {
         else if(clientOut!=null){receive(p);clientOut.println(line);}
         else {addSystem("اول به یک اتاق وصل شوید یا میزبانی را شروع کنید.");}
     }
-    void receive(JSONObject p){runOnUiThread(()->{render(p);persistHistory();});}
+    void receive(JSONObject p){runOnUiThread(()->{
+        String type=p.optString("type");
+        if(type.equals("edit")||type.equals("delete")){
+            String target=p.optString("target");
+            for(JSONObject item:history){if(item.optString("id").equals(target)){
+                if(type.equals("edit")){try{item.put("body",p.optString("body"));item.put("edited",true);}catch(Exception e){}}
+                else {try{item.put("type","deleted");item.put("body","این پیام حذف شد");item.put("deleted",true);}catch(Exception e){}}
+            }}
+            if(messages!=null){messages.removeAllViews();for(JSONObject item:history)renderWithoutHistory(item);}
+            persistHistory();return;
+        }
+        render(p);persistHistory();
+    });}
     void sendText(){String s=input.getText().toString().trim();if(s.isEmpty())return;JSONObject p=packet("text",s);if(replyTarget!=null){try{p.put("replyText",replyTarget.optString("body"));p.put("replyFrom",replyTarget.optString("from"));p.put("replyId",replyTarget.optString("id"));}catch(Exception e){}replyTarget=null;input.setHint("پیام بنویسید…");}sendPacket(p);input.setText("");}
     void messageActions(JSONObject p){
-        String[] actions={"پاسخ به پیام","❤️ واکنش","👍 واکنش","😂 واکنش","📌 سنجاق پیام","کپی متن"};
+        boolean mine=p.optString("from").equals(nickname);
+        ArrayList<String> labels=new ArrayList<>();
+        labels.add("پاسخ به پیام");labels.add("❤️ واکنش");labels.add("👍 واکنش");labels.add("😂 واکنش");
+        labels.add("📌 سنجاق پیام");labels.add("🔖 ذخیره در پیام‌های نشان‌شده");labels.add("کپی متن");
+        if(mine&&!p.optBoolean("deleted")){labels.add("ویرایش پیام");labels.add("حذف برای همه");}
+        String[] actions=labels.toArray(new String[0]);
         new android.app.AlertDialog.Builder(this).setTitle("عملیات پیام").setItems(actions,(d,w)->{
+            String action=actions[w];
             if(w==0){replyTarget=p;input.setHint("پاسخ به "+p.optString("from")+"…");input.requestFocus();((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(input,InputMethodManager.SHOW_IMPLICIT);}
             else if(w>=1&&w<=3){JSONObject r=packet("reaction","");try{r.put("target",p.optString("id"));r.put("emoji",new String[]{"❤️","👍","😂"}[w-1]);}catch(Exception e){}sendPacket(r);}
-            else if(w==4){sendPacket(packet("pin",p.optString("from")+": "+p.optString("body")));}
-            else if(w==5){android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cm.setPrimaryClip(ClipData.newPlainText("message",p.optString("body")));Toast.makeText(this,"متن کپی شد",Toast.LENGTH_SHORT).show();}
+            else if(action.startsWith("📌")){sendPacket(packet("pin",p.optString("from")+": "+p.optString("body")));}
+            else if(action.startsWith("🔖")){saveBookmarked(p);}
+            else if(action.equals("کپی متن")){android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cm.setPrimaryClip(ClipData.newPlainText("message",p.optString("body")));Toast.makeText(this,"متن کپی شد",Toast.LENGTH_SHORT).show();}
+            else if(action.equals("ویرایش پیام")){editMessage(p);}
+            else if(action.equals("حذف برای همه")){JSONObject del=packet("delete","");try{del.put("target",p.optString("id"));}catch(Exception e){}sendPacket(del);}
         }).show();
+    }
+    void editMessage(JSONObject p){
+        EditText edit=new EditText(this);edit.setText(p.optString("body"));edit.setMinLines(2);
+        new android.app.AlertDialog.Builder(this).setTitle("ویرایش پیام").setView(edit).setPositiveButton("ذخیره",(d,w)->{
+            String value=edit.getText().toString().trim();if(value.isEmpty())return;
+            JSONObject event=packet("edit",value);try{event.put("target",p.optString("id"));}catch(Exception e){}sendPacket(event);
+        }).setNegativeButton("لغو",null).show();
+    }
+    void saveBookmarked(JSONObject p){
+        try{
+            String raw=getSharedPreferences("lanwave",MODE_PRIVATE).getString("bookmarks","[]");
+            org.json.JSONArray a=new org.json.JSONArray(raw);boolean exists=false;
+            for(int i=0;i<a.length();i++)if(a.getJSONObject(i).optString("id").equals(p.optString("id")))exists=true;
+            if(!exists)a.put(new JSONObject(p.toString()));
+            getSharedPreferences("lanwave",MODE_PRIVATE).edit().putString("bookmarks",a.toString()).apply();
+            Toast.makeText(this,exists?"این پیام قبلاً ذخیره شده":"پیام ذخیره شد",Toast.LENGTH_SHORT).show();
+        }catch(Exception e){Toast.makeText(this,"ذخیره پیام انجام نشد",Toast.LENGTH_SHORT).show();}
+    }
+    void showBookmarks(){
+        try{
+            org.json.JSONArray a=new org.json.JSONArray(getSharedPreferences("lanwave",MODE_PRIVATE).getString("bookmarks","[]"));
+            StringBuilder out=new StringBuilder();
+            for(int i=a.length()-1;i>=0;i--){JSONObject p=a.getJSONObject(i);out.append(p.optString("from")).append(": ").append(p.optString("body")).append("\\n\\n");}
+            new android.app.AlertDialog.Builder(this).setTitle("پیام‌های نشان‌شده").setMessage(out.length()==0?"هنوز پیامی ذخیره نکرده‌ای.":out.toString()).setPositiveButton("بستن",null).show();
+        }catch(Exception e){}
     }
     void persistHistory(){try{org.json.JSONArray a=new org.json.JSONArray();int start=Math.max(0,history.size()-250);for(int i=start;i<history.size();i++){JSONObject saved=new JSONObject(history.get(i).toString());String type=saved.optString("type");if(type.equals("image")||type.equals("video")||type.equals("gif"))saved.put("body","");a.put(saved);}getSharedPreferences("lanwave",MODE_PRIVATE).edit().putString("history",a.toString()).apply();}catch(Exception e){}}
     void loadHistory(){try{String raw=getSharedPreferences("lanwave",MODE_PRIVATE).getString("history","[]");org.json.JSONArray a=new org.json.JSONArray(raw);for(int i=0;i<a.length();i++){JSONObject p=a.getJSONObject(i);history.add(p);renderLoaded(p);}}catch(Exception e){}}
@@ -190,7 +236,7 @@ public class MainActivity extends Activity {
         }
         else if(type.equals("poll")){try{JSONObject poll=new JSONObject(body);bubble.addView(text(poll.optString("question"),16,ink));org.json.JSONArray opts=poll.getJSONArray("options");for(int i=0;i<opts.length();i++){final String choice=opts.getString(i);Button vote=button("◯ "+choice);vote.setOnClickListener(v->{sendPacket(packet("vote",poll.optString("question")+"|"+choice));vote.setText("✓ "+choice);vote.setEnabled(false);});bubble.addView(vote);}}catch(Exception e){}}
         else if(type.equals("location")){TextView loc=text("📍 موقعیت مکانی\n"+body,14,ink);bubble.addView(loc);}
-        else bubble.addView(text(body,15,ink));
+        else bubble.addView(text(type.equals("deleted")?"این پیام حذف شد":body+(p.optBoolean("edited")?"  (ویرایش‌شده)":""),15,type.equals("deleted")?muted:ink));
         if(p.has("replyText")){TextView reply=text("↪ پاسخ به: "+p.optString("replyFrom")+" · "+p.optString("replyText"),11,muted);reply.setPadding(0,4,0,4);bubble.addView(reply,0);}
         TextView tm=text(p.optString("time"),10,muted);tm.setGravity(Gravity.LEFT);bubble.addView(tm);
         row.addView(bubble,new LinearLayout.LayoutParams(-2,-2));messages.addView(row);bubble.setOnLongClickListener(v->{messageActions(p);return true;});scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
@@ -206,7 +252,7 @@ public class MainActivity extends Activity {
     }
     void searchDialog(){EditText q=new EditText(this);q.setHint("جست‌وجو در پیام‌های همین دستگاه");new android.app.AlertDialog.Builder(this).setTitle("جست‌وجوی گفتگو").setView(q).setPositiveButton("بگرد",(d,w)->{String term=q.getText().toString().toLowerCase();messages.removeAllViews();for(JSONObject p:history){String b=p.optString("body");if(b.toLowerCase().contains(term))renderWithoutHistory(p);}}).setNegativeButton("لغو",null).show();}
     void renderWithoutHistory(JSONObject p){int n=history.size();render(p);while(history.size()>n)history.remove(history.size()-1);}
-    void optionsDialog(){String[] opts={"تغییر تم روشن/تاریک","نمایش IP و وضعیت اتصال","تعویض نام نمایشی","اتصال یا میزبانی اتاق جدید"};new android.app.AlertDialog.Builder(this).setTitle("تنظیمات LanWave").setItems(opts,(d,w)->{if(w==0)toggleTheme();if(w==1)new android.app.AlertDialog.Builder(this).setMessage("IP: "+localIp()+"\n"+(hosting?"میزبان":connected?"متصل":"آفلاین")).setPositiveButton("باشه",null).show();if(w==2)nameDialog();if(w==3)showConnectDialog();}).show();}
+    void optionsDialog(){String[] opts={"تغییر تم روشن/تاریک","نمایش IP و وضعیت اتصال","تعویض نام نمایشی","اتصال یا میزبانی اتاق جدید","🔖 پیام‌های نشان‌شده"};new android.app.AlertDialog.Builder(this).setTitle("تنظیمات LanWave").setItems(opts,(d,w)->{if(w==0)toggleTheme();if(w==1)new android.app.AlertDialog.Builder(this).setMessage("IP: "+localIp()+"\n"+(hosting?"میزبان":connected?"متصل":"آفلاین")).setPositiveButton("باشه",null).show();if(w==2)nameDialog();if(w==3)showConnectDialog();if(w==4)showBookmarks();}).show();}
     void nameDialog(){EditText e=new EditText(this);e.setText(nickname);new android.app.AlertDialog.Builder(this).setTitle("نام نمایشی").setView(e).setPositiveButton("ذخیره",(d,w)->{nickname=e.getText().toString();getSharedPreferences("lanwave",MODE_PRIVATE).edit().putString("nickname",nickname).apply();}).setNegativeButton("لغو",null).show();}
     void toggleTheme(){dark=!dark;bg=dark?0xff17212b:0xfff2f5f9;card=dark?0xff202b36:Color.WHITE;ink=dark?0xfff5f5f5:0xff17212b;muted=dark?0xffaab7c4:0xff75818d;root.setBackgroundColor(bg);topBar.setBackgroundColor(card);composer.setBackgroundColor(card);attachPanel.setBackgroundColor(card);messages.setBackgroundColor(bg);input.setTextColor(ink);input.setHintTextColor(muted);for(int i=0;i<messages.getChildCount();i++)messages.getChildAt(i).invalidate();}
     @Override public void onBackPressed(){if(messages!=null&&root!=null){messages=null;buildHomeUi();}else{new android.app.AlertDialog.Builder(this).setTitle("خروج از LanWave؟").setMessage("می‌خواهی از برنامه خارج شوی؟").setPositiveButton("خروج",(d,w)->{try{if(server!=null)server.close();if(client!=null)client.close();for(Socket socket:peers)socket.close();}catch(Exception e){}finish();}).setNegativeButton("ماندن",null).show();}}
