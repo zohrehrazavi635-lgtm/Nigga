@@ -1,0 +1,34 @@
+name: Build Windows Game
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "nightshift/**"
+      - ".github/workflows/build-nightshift.yml"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: nightshift
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+      - name: Build standalone executable
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name MidnightMile main.py
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Midnight-Mile-Windows
+          path: nightshift/dist/MidnightMile.exe
+          if-no-files-found: error
