@@ -102,7 +102,7 @@ public class MainActivity extends Activity {
     void sendPacket(JSONObject p){
         String line=p.toString();
         if(hosting){receive(p);broadcast(line,null);}
-        else if(clientOut!=null){clientOut.println(line);}
+        else if(clientOut!=null){receive(p);clientOut.println(line);}
         else {addSystem("اول به یک اتاق وصل شوید یا میزبانی را شروع کنید.");}
     }
     void receive(JSONObject p){runOnUiThread(()->render(p));}
