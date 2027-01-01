@@ -174,9 +174,9 @@ public class MainActivity extends Activity {
     }
     boolean hasMessage(String id){if(id==null||id.isEmpty())return false;for(JSONObject item:history)if(id.equals(item.optString("id")))return true;return false;}
     void readSocket(Socket s,boolean fromHost){
-        try{BufferedReader r=new BufferedReader(new InputStreamReader(s.getInputStream(),"UTF-8"));String line;while((line=r.readLine())!=null){JSONObject p=new JSONObject(line);if(fromHost)broadcast(line,null);receive(p);}}catch(Exception e){}finally{if(fromHost)peers.remove(s);}
+        try{BufferedReader r=new BufferedReader(new InputStreamReader(s.getInputStream(),"UTF-8"));String line;while((line=r.readLine())!=null){JSONObject p=new JSONObject(line);if(fromHost)broadcast(line,s);receive(p);}}catch(Exception e){}finally{if(fromHost)peers.remove(s);}
     }
-    synchronized void broadcast(String line,Socket except){for(Socket p:peers){if(p==except)continue;try{PrintWriter o=new PrintWriter(new OutputStreamWriter(p.getOutputStream(),"UTF-8"),true);o.println(line);}catch(Exception e){peers.remove(p);}}}
+    synchronized void broadcast(String line,Socket except){ArrayList<Socket> snapshot=new ArrayList<>(peers);ArrayList<Socket> failed=new ArrayList<>();for(Socket p:snapshot){if(p==except)continue;try{PrintWriter o=new PrintWriter(new OutputStreamWriter(p.getOutputStream(),"UTF-8"),true);o.println(line);if(o.checkError())failed.add(p);}catch(Exception e){failed.add(p);}}for(Socket p:failed){peers.remove(p);try{p.close();}catch(Exception ignored){}}}
     JSONObject packet(String type,String body){JSONObject p=new JSONObject();try{p.put("type",type);p.put("body",body);p.put("from",nickname);p.put("fromId",profileId);p.put("profilePhoto",profilePhotoData.isEmpty()?profilePhoto:"data64:"+profilePhotoData);p.put("id",UUID.randomUUID().toString());p.put("time",new SimpleDateFormat("HH:mm",Locale.getDefault()).format(new Date()));}catch(Exception e){}return p;}
     void sendPacket(JSONObject p){
         String line=p.toString();
