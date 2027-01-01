@@ -61,9 +61,8 @@ public class MainActivity extends Activity {
         for(int i=0;i<labels.length;i++){final int tab=i;TextView t=text(labels[i],13,i==0?accent:muted);t.setGravity(Gravity.CENTER);t.setPadding(9,10,9,10);t.setOnClickListener(v->showHomeTab(tab));tabs.addView(t,new LinearLayout.LayoutParams(0,-2,1));}
         root.addView(tabs);
         View divider=new View(this);divider.setBackgroundColor(0xffdce3ea);root.addView(divider,new LinearLayout.LayoutParams(-1,1));
-        showHomeTab(0);
         Button newChat=button("＋ گفتگوی جدید / اتصال به اتاق");newChat.setTextColor(Color.WHITE);newChat.setTextSize(15);newChat.setBackground(shape(accent,32));newChat.setOnClickListener(v->showConnectDialog());
-        LinearLayout footer=new LinearLayout(this);footer.setPadding(14,10,14,14);footer.setBackgroundColor(card);footer.addView(newChat,new LinearLayout.LayoutParams(-1,52));root.addView(footer);
+        LinearLayout footer=new LinearLayout(this);footer.setPadding(14,10,14,14);footer.setBackgroundColor(card);footer.addView(newChat,new LinearLayout.LayoutParams(-1,52));root.addView(footer);showHomeTab(0);
     }
     void showHomeTab(int tab){
         if(root==null)return;
@@ -120,8 +119,8 @@ public class MainActivity extends Activity {
         EditText nick=new EditText(this);nick.setHint("نام نمایشی");nick.setText(nickname);box.addView(nick);
         EditText ip=new EditText(this);ip.setHint("IP گوشی میزبان (برای اتصال)");ip.setInputType( android.text.InputType.TYPE_CLASS_TEXT);box.addView(ip);
         new android.app.AlertDialog.Builder(this).setTitle("ورود به شبکه محلی").setMessage("همه گوشی‌ها باید به یک Wi‑Fi وصل باشند. یک گوشی میزبان شود.").setView(box)
-        .setPositiveButton("میزبانی اتاق",(d,w)->{nickname=nick.getText().toString().trim();if(nickname.isEmpty())nickname="میزبان";getSharedPreferences("lanwave",MODE_PRIVATE).edit().putString("nickname",nickname).apply();startHost();openChat();})
-        .setNeutralButton("اتصال به میزبان",(d,w)->{nickname=nick.getText().toString().trim();if(nickname.isEmpty())nickname="کاربر";getSharedPreferences("lanwave",MODE_PRIVATE).edit().putString("nickname",nickname).apply();connect(ip.getText().toString().trim());openChat();})
+        .setPositiveButton("میزبانی اتاق",(d,w)->{nickname=nick.getText().toString().trim();if(nickname.isEmpty())nickname="میزبان";getSharedPreferences("lanwave",MODE_PRIVATE).edit().putString("nickname",nickname).apply();openChat();startHost();})
+        .setNeutralButton("اتصال به میزبان",(d,w)->{nickname=nick.getText().toString().trim();if(nickname.isEmpty())nickname="کاربر";getSharedPreferences("lanwave",MODE_PRIVATE).edit().putString("nickname",nickname).apply();openChat();connect(ip.getText().toString().trim());})
         .setNegativeButton("بعداً",(d,w)->{}).show();
     }
     String localIp(){
