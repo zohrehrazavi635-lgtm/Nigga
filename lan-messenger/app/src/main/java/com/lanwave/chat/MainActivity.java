@@ -85,7 +85,7 @@ public class MainActivity extends Activity {
         }else{TextView empty=text("هنوز گفتگوی بایگانی‌شده‌ای نداری.",14,muted);empty.setGravity(Gravity.CENTER);content.addView(empty,new LinearLayout.LayoutParams(-1,180));}
         root.addView(content,root.getChildCount(),new LinearLayout.LayoutParams(-1,0,1));
     }
-    void openChat(){buildUi();loadHistory();if(history.isEmpty())addSystem("به LanWave خوش آمدید. یک گوشی اتاق را میزبانی کند و بقیه با IP آن متصل شوند.");}
+    void openChat(){history.clear();buildUi();loadHistory();if(history.isEmpty())addSystem("به LanWave خوش آمدید. یک گوشی اتاق را میزبانی کند و بقیه با IP آن متصل شوند.");}
     void buildUi(){
         root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(bg);root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);setContentView(root);
         topBar=new LinearLayout(this);topBar.setGravity(Gravity.CENTER_VERTICAL);topBar.setPadding(8,8,14,8);topBar.setBackgroundColor(card);
@@ -241,7 +241,7 @@ public class MainActivity extends Activity {
         if(type.equals("reaction"))return;
         if(type.equals("system")){TextView t=text(body,12,muted);t.setGravity(Gravity.CENTER);t.setPadding(8,10,8,10);messages.addView(t);scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));return;}
         LinearLayout row=new LinearLayout(this);row.setGravity(from.equals(nickname)?Gravity.LEFT:Gravity.RIGHT);
-        LinearLayout bubble=new LinearLayout(this);bubble.setOrientation(1);bubble.setPadding(12,8,12,8);bubble.setBackground(shape(from.equals(nickname)?(dark?0xff244b68:0xffd8f3dc):card,18));
+        LinearLayout bubble=new LinearLayout(this);bubble.setOrientation(1);bubble.setPadding(12,8,12,8);bubble.setBackground(shape(from.equals(nickname)?(dark?0xff244b68:0xffd8f3dc):card,20));bubble.setElevation(2);
         TextView who=text(from.equals(nickname)?"شما":from,11,accent);who.setTypeface(null,Typeface.BOLD);bubble.addView(who);
         if((type.equals("image")||type.equals("video")||type.equals("gif"))&&body.isEmpty()){bubble.addView(text("📎 رسانهٔ قبلی (برای کاهش مصرف حافظه ذخیره نشده)",13,muted));}
         else if(type.equals("image")){
@@ -259,7 +259,7 @@ public class MainActivity extends Activity {
                 }
             }catch(Exception e){bubble.addView(text(type.equals("gif")?"🎞 GIF: "+p.optString("name","فایل"):"▶ ویدئو: "+p.optString("name","فایل"),14,ink));}
         }
-        else if(type.equals("poll")){try{JSONObject poll=new JSONObject(body);bubble.addView(text("📊 "+poll.optString("question"),16,ink));org.json.JSONArray opts=poll.getJSONArray("options");JSONObject votes=poll.optJSONObject("votes");if(votes==null)votes=new JSONObject();for(int i=0;i<opts.length();i++){final String choice=opts.getString(i);Button vote=button("◯ "+choice);vote.setOnClickListener(v->{JSONObject event=packet("vote","");try{event.put("target",p.optString("id"));event.put("choice",choice);}catch(Exception e){}sendPacket(event);vote.setText("✓ "+choice);vote.setEnabled(false);});bubble.addView(vote);}int total=votes.length();TextView count=text("تعداد رأی‌ها: "+total,11,muted);bubble.addView(count);}catch(Exception e){}}
+        else if(type.equals("poll")){try{JSONObject poll=new JSONObject(body);bubble.addView(text("📊 "+poll.optString("question"),16,ink));org.json.JSONArray opts=poll.getJSONArray("options");JSONObject votes=poll.optJSONObject("votes");if(votes==null)votes=new JSONObject();boolean alreadyVoted=votes.has(nickname);for(int i=0;i<opts.length();i++){final String choice=opts.getString(i);boolean selected=choice.equals(votes.optString(nickname));Button vote=button((selected?"✓ ":"◯ ")+choice);vote.setEnabled(!alreadyVoted);vote.setOnClickListener(v->{JSONObject event=packet("vote","");try{event.put("target",p.optString("id"));event.put("choice",choice);}catch(Exception e){}sendPacket(event);});bubble.addView(vote);}int total=votes.length();TextView count=text("تعداد رأی‌ها: "+total+" نفر",11,muted);bubble.addView(count);}catch(Exception e){}}
         else if(type.equals("location")){TextView loc=text("📍 موقعیت مکانی\n"+body,14,ink);bubble.addView(loc);}
         else bubble.addView(text(type.equals("deleted")?"این پیام حذف شد":body+(p.optBoolean("edited")?"  (ویرایش‌شده)":""),15,type.equals("deleted")?muted:ink));
         if(p.has("replyText")){TextView reply=text("↪ پاسخ به: "+p.optString("replyFrom")+" · "+p.optString("replyText"),11,muted);reply.setPadding(0,4,0,4);bubble.addView(reply,0);}
