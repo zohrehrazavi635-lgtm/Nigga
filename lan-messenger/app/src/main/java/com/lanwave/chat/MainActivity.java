@@ -174,7 +174,7 @@ public class MainActivity extends Activity {
     }
     boolean hasMessage(String id){if(id==null||id.isEmpty())return false;for(JSONObject item:history)if(id.equals(item.optString("id")))return true;return false;}
     void readSocket(Socket s,boolean fromHost){
-        try{BufferedReader r=new BufferedReader(new InputStreamReader(s.getInputStream(),"UTF-8"));String line;while((line=r.readLine())!=null){JSONObject p=new JSONObject(line);if(fromHost)broadcast(line,s);receive(p);}}catch(Exception e){}finally{if(fromHost)peers.remove(s);}
+        try{BufferedReader r=new BufferedReader(new InputStreamReader(s.getInputStream(),"UTF-8"));String line;while((line=r.readLine())!=null){JSONObject p=new JSONObject(line);if(fromHost)broadcast(line,null);receive(p);}}catch(Exception e){}finally{if(fromHost)peers.remove(s);}
     }
     synchronized void broadcast(String line,Socket except){for(Socket p:peers){if(p==except)continue;try{PrintWriter o=new PrintWriter(new OutputStreamWriter(p.getOutputStream(),"UTF-8"),true);o.println(line);}catch(Exception e){peers.remove(p);}}}
     JSONObject packet(String type,String body){JSONObject p=new JSONObject();try{p.put("type",type);p.put("body",body);p.put("from",nickname);p.put("fromId",profileId);p.put("profilePhoto",profilePhotoData.isEmpty()?profilePhoto:"data64:"+profilePhotoData);p.put("id",UUID.randomUUID().toString());p.put("time",new SimpleDateFormat("HH:mm",Locale.getDefault()).format(new Date()));}catch(Exception e){}return p;}
@@ -291,8 +291,8 @@ public class MainActivity extends Activity {
         boolean mine=p.optString("fromId").equals(profileId)||(p.optString("fromId").isEmpty()&&from.equals(nickname));
         LinearLayout row=new LinearLayout(this);row.setGravity(mine?Gravity.LEFT:Gravity.RIGHT);row.setGravity(Gravity.CENTER_VERTICAL);
         View senderAvatar=avatarView(p.optString("profilePhoto",""),mine?"👤":"🙂",36);
-        LinearLayout bubble=new LinearLayout(this);bubble.setOrientation(1);bubble.setPadding(12,8,12,8);bubble.setBackground(shape(from.equals(nickname)?(dark?0xff244b68:0xffd8f3dc):card,20));bubble.setElevation(2);
-        TextView who=text(from.equals(nickname)?"شما":from,11,accent);who.setTypeface(null,Typeface.BOLD);bubble.addView(who);
+        LinearLayout bubble=new LinearLayout(this);bubble.setOrientation(1);bubble.setPadding(12,8,12,8);bubble.setBackground(shape(mine?(dark?0xff244b68:0xffd8f3dc):card,20));bubble.setElevation(2);
+        TextView who=text(mine?"شما":from,11,accent);who.setTypeface(null,Typeface.BOLD);bubble.addView(who);
         if((type.equals("image")||type.equals("video")||type.equals("gif"))&&body.isEmpty()){bubble.addView(text("📎 رسانهٔ قبلی (برای کاهش مصرف حافظه ذخیره نشده)",13,muted));}
         else if(type.equals("sticker")){try{byte[] bytes=android.util.Base64.decode(body,android.util.Base64.DEFAULT);android.graphics.Bitmap bm=BitmapFactory.decodeByteArray(bytes,0,bytes.length);ImageView im=new ImageView(this);im.setImageBitmap(bm);im.setAdjustViewBounds(true);im.setMaxHeight(220);bubble.addView(im);bubble.addView(text("استیکر",10,muted));}catch(Exception e){bubble.addView(text("🧩 استیکر",14,ink));}}
         else if(type.equals("image")){
