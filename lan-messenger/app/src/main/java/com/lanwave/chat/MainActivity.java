@@ -153,8 +153,9 @@ public class MainActivity extends Activity {
         new Thread(()->{try{client=new Socket();client.connect(new InetSocketAddress(ip,PORT),6000);clientOut=new PrintWriter(new OutputStreamWriter(client.getOutputStream(),"UTF-8"),true);connected=true;setStatus("متصل به "+ip);sendPacket(packet("system",nickname+" وارد گفتگو شد."));readSocket(client,false);}catch(Exception e){setStatus("اتصال ناموفق");addSystem("اتصال برقرار نشد: "+e.getMessage());}}).start();
     }
     void sendHistoryToPeer(Socket socket){
-        try{PrintWriter out=new PrintWriter(new OutputStreamWriter(socket.getOutputStream(),"UTF-8"),true);synchronized(history){for(JSONObject item:history)out.println(item.toString());}}
-        catch(Exception e){try{socket.close();}catch(Exception ignored){}}
+        try{PrintWriter out=new PrintWriter(new OutputStreamWriter(socket.getOutputStream(),"UTF-8"),true);synchronized(history){for(JSONObject item:history)out.println(item.toString());}
+            JSONObject sync=new JSONObject();sync.put("type","spaces_sync");sync.put("body",savedSpaces.toString());sync.put("from",nickname);sync.put("id",UUID.randomUUID().toString());out.println(sync.toString());
+        }catch(Exception e){try{socket.close();}catch(Exception ignored){}}
     }
     boolean hasMessage(String id){if(id==null||id.isEmpty())return false;for(JSONObject item:history)if(id.equals(item.optString("id")))return true;return false;}
     void readSocket(Socket s,boolean fromHost){
@@ -170,6 +171,8 @@ public class MainActivity extends Activity {
     }
     void receive(JSONObject p){runOnUiThread(()->{
         String type=p.optString("type"),target=p.optString("target");
+        if(type.equals("spaces_sync")){try{mergeSpaces(new org.json.JSONArray(p.optString("body","[]")));}catch(Exception ignored){}return;}
+        if(type.equals("space_update")){try{upsertSpace(new JSONObject(p.optString("body","{}")));}catch(Exception ignored){}return;}
         if(type.equals("edit")){for(JSONObject item:history)if(item.optString("id").equals(target)){try{item.put("body",p.optString("body"));item.put("edited",true);}catch(Exception e){}}refreshMessages();persistHistory();return;}
         if(type.equals("delete")){for(int i=history.size()-1;i>=0;i--)if(history.get(i).optString("id").equals(target))history.remove(i);refreshMessages();persistHistory();return;}
         if(type.equals("reaction")){for(JSONObject item:history)if(item.optString("id").equals(target)){try{org.json.JSONArray a=item.optJSONArray("reactions");if(a==null)a=new org.json.JSONArray();JSONObject reaction=new JSONObject();reaction.put("from",p.optString("from"));reaction.put("emoji",p.optString("emoji","❤️"));a.put(reaction);item.put("reactions",a);}catch(Exception e){}}refreshMessages();persistHistory();return;}
@@ -314,7 +317,7 @@ public class MainActivity extends Activity {
     void optionsDialog(){String[] opts={"پروفایل و ورود نمایشی","افزودن مخاطب با شناسه","ساخت گروه","ساخت کانال","نمایش گروه‌ها و کانال‌ها","انتخاب پس‌زمینه","حذف پس‌زمینه","تغییر تم روشن/تاریک","نمایش IP و وضعیت اتصال","تعویض نام نمایشی","اتصال یا میزبانی اتاق جدید","🔖 پیام‌های نشان‌شده"};new android.app.AlertDialog.Builder(this).setTitle("تنظیمات LanWave").setItems(opts,(d,w)->{if(w==0)profileDialog();if(w==1)addContactDialog();if(w==2)createSpace(false);if(w==3)createSpace(true);if(w==4)showSpacesDialog();if(w==5)pick(PICK_WALLPAPER,"image/*");if(w==6){wallpaperUri="";getSharedPreferences("lanwave",MODE_PRIVATE).edit().remove("wallpaper_uri").apply();applyWallpaper();}if(w==7)toggleTheme();if(w==8)new android.app.AlertDialog.Builder(this).setMessage("IP: "+localIp()+"\\n"+(hosting?"میزبان":connected?"متصل":"آفلاین")).setPositiveButton("باشه",null).show();if(w==9)nameDialog();if(w==10)showConnectDialog();if(w==11)showBookmarks();}).show();}
     void pickSticker(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,46);}
     void profileDialog(){LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(18,4,18,4);TextView id=text("شناسهٔ اختصاصی: #"+profileId,15,accent);box.addView(id);EditText name=new EditText(this);name.setHint("نام نمایشی");name.setText(nickname);box.addView(name);Button photo=button("انتخاب عکس پروفایل");photo.setOnClickListener(v->pick(PICK_PROFILE,"image/*"));box.addView(photo);new android.app.AlertDialog.Builder(this).setTitle("ورود نمایشی به پروفایل").setMessage("بدون رمز و سرور؛ نام و شناسه روی همین دستگاه ذخیره می‌شوند.").setView(box).setPositiveButton("ذخیره",(d,w)->{nickname=name.getText().toString().trim();if(nickname.isEmpty())nickname="کاربر";getSharedPreferences("lanwave",MODE_PRIVATE).edit().putString("nickname",nickname).apply();Toast.makeText(this,"پروفایل ذخیره شد · #"+profileId,Toast.LENGTH_LONG).show();}).setNegativeButton("بستن",null).show();}
-    void createSpace(boolean channel){LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(18,4,18,4);EditText name=new EditText(this);name.setHint(channel?"نام کانال":"نام گروه");box.addView(name);EditText about=new EditText(this);about.setHint("توضیحات");box.addView(about);new android.app.AlertDialog.Builder(this).setTitle(channel?"ساخت کانال":"ساخت گروه").setView(box).setPositiveButton("ساخت",(d,w)->{String n=name.getText().toString().trim();if(n.isEmpty())return;try{JSONObject s=new JSONObject();s.put("id",UUID.randomUUID().toString());s.put("name",n);s.put("about",about.getText().toString());s.put("type",channel?"channel":"group");s.put("owner",profileId);s.put("members",new org.json.JSONArray());savedSpaces.put(s);saveSpaces();Toast.makeText(this,"ساخته شد و به فهرست اصلی اضافه شد",Toast.LENGTH_LONG).show();showSpaceDetail(s);}catch(Exception ignored){}}).setNegativeButton("لغو",null).show();}
+    void createSpace(boolean channel){LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(18,4,18,4);EditText name=new EditText(this);name.setHint(channel?"نام کانال":"نام گروه");box.addView(name);EditText about=new EditText(this);about.setHint("توضیحات");box.addView(about);new android.app.AlertDialog.Builder(this).setTitle(channel?"ساخت کانال":"ساخت گروه").setView(box).setPositiveButton("ساخت",(d,w)->{String n=name.getText().toString().trim();if(n.isEmpty())return;try{JSONObject s=new JSONObject();s.put("id",UUID.randomUUID().toString());s.put("name",n);s.put("about",about.getText().toString());s.put("type",channel?"channel":"group");s.put("owner",profileId);s.put("members",new org.json.JSONArray());savedSpaces.put(s);saveSpaces();publishSpace(s);Toast.makeText(this,connected||hosting?"ساخته شد و برای گوشی‌های متصل فرستاده شد":"ذخیره شد؛ هنگام اتصال بعدی از میزبان دریافت می‌شود",Toast.LENGTH_LONG).show();showSpaceDetail(s);}catch(Exception ignored){}}).setNegativeButton("لغو",null).show();}
     void showSpacesDialog(){
         if(savedSpaces.length()==0){new android.app.AlertDialog.Builder(this).setTitle("فضاهای من").setMessage("هنوز گروه یا کانالی نساختی.").setPositiveButton("باشه",null).show();return;}
         String[] labels=new String[savedSpaces.length()];
@@ -322,6 +325,13 @@ public class MainActivity extends Activity {
         new android.app.AlertDialog.Builder(this).setTitle("گروه‌ها و کانال‌های من").setItems(labels,(d,w)->showSpaceDetail(savedSpaces.optJSONObject(w))).setNegativeButton("بستن",null).show();
     }
     void saveSpaces(){getSharedPreferences("lanwave",MODE_PRIVATE).edit().putString("spaces",savedSpaces.toString()).apply();if(root!=null&&messages==null)showHomeTab(selectedHomeTab);}
+    void publishSpace(JSONObject s){try{sendPacket(packet("space_update",s.toString()));}catch(Exception ignored){}}
+    void upsertSpace(JSONObject incoming){
+        String id=incoming.optString("id");if(id.isEmpty())return;
+        for(int i=0;i<savedSpaces.length();i++){JSONObject old=savedSpaces.optJSONObject(i);if(old!=null&&id.equals(old.optString("id"))){savedSpaces.put(i,incoming);saveSpaces();return;}}
+        savedSpaces.put(incoming);saveSpaces();
+    }
+    void mergeSpaces(org.json.JSONArray incoming){for(int i=0;i<incoming.length();i++){JSONObject item=incoming.optJSONObject(i);if(item!=null)upsertSpace(item);}saveSpaces();}
     void showSpaceDetail(JSONObject s){
         if(s==null)return;
         org.json.JSONArray members=s.optJSONArray("members");if(members==null)members=new org.json.JSONArray();
@@ -339,10 +349,10 @@ public class MainActivity extends Activity {
         EditText id=new EditText(this);id.setHint("شناسه عددی کاربر");id.setInputType(2);box.addView(id);
         EditText name=new EditText(this);name.setHint("نام عضو");box.addView(name);
         new android.app.AlertDialog.Builder(this).setTitle("افزودن عضو به "+s.optString("name"))
-          .setMessage("این نسخه عضو را در فهرست محلی این گوشی ثبت می‌کند؛ دعوت و همگام‌سازی واقعی بین گوشی‌ها هنوز پیاده‌سازی نشده.")
+          .setMessage("شناسه و نام عضو ثبت می‌شود. برای عضویت واقعی، آن کاربر باید به همان جلسهٔ میزبان وصل شود.")
           .setView(box).setPositiveButton("ثبت عضو",(d,w)->{String number=id.getText().toString().trim(),label=name.getText().toString().trim();if(number.isEmpty()||label.isEmpty()){Toast.makeText(this,"شناسه و نام لازم است",Toast.LENGTH_SHORT).show();return;}
             try{org.json.JSONArray a=s.optJSONArray("members");if(a==null)a=new org.json.JSONArray();for(int i=0;i<a.length();i++){JSONObject existing=a.optJSONObject(i);if(existing!=null&&number.equals(existing.optString("id"))){Toast.makeText(this,"این عضو قبلاً ثبت شده",Toast.LENGTH_SHORT).show();return;}}
-              JSONObject m=new JSONObject();m.put("id",number);m.put("name",label);a.put(m);s.put("members",a);saveSpaces();Toast.makeText(this,"عضو به فهرست محلی اضافه شد",Toast.LENGTH_SHORT).show();showSpaceDetail(s);
+              JSONObject m=new JSONObject();m.put("id",number);m.put("name",label);a.put(m);s.put("members",a);saveSpaces();publishSpace(s);Toast.makeText(this,connected||hosting?"فهرست اعضا برای گوشی‌های متصل همگام شد":"عضو محلی ثبت شد؛ با اتصال بعدی همگام می‌شود",Toast.LENGTH_SHORT).show();showSpaceDetail(s);
             }catch(Exception e){Toast.makeText(this,"ذخیره عضو ناموفق بود",Toast.LENGTH_SHORT).show();}
           }).setNegativeButton("لغو",null).show();
     }
