@@ -156,7 +156,7 @@ class Game:
         self.toast_time=max(0,self.toast_time-dt)
     def screen_pos(self,p): return int(p[0]-self.camera.x),int(p[1]-self.camera.y)
     def draw_world(self,s):
-        s.fill(C["ground"]); cx,cy=self.camera
+        s.fill(C["ground"]); cx,cy=int(self.camera.x),int(self.camera.y)
         for x in ROAD_X:
             sx=int(x-cx-ROAD/2)
             pygame.draw.rect(s,C["edge"],(sx-4,-cy,ROAD+8,WORLD_H))
@@ -194,9 +194,9 @@ class Game:
         pygame.draw.rect(s,(9,17,28),box,border_radius=12); pygame.draw.rect(s,(79,112,127),box,2,border_radius=12)
         sx=(box.width-18)/WORLD_W; sy=(box.height-18)/WORLD_H
         for x in ROAD_X:
-            px=box.x+9+x*sx; pygame.draw.line(s,(90,107,118),(px,box.y+9),(px,box.bottom-9),max(2,int(ROAD*sx)))
+            px=int(box.x+9+x*sx); pygame.draw.line(s,(90,107,118),(px,box.y+9),(px,box.bottom-9),max(2,int(ROAD*sx)))
         for y in ROAD_Y:
-            py=box.y+9+y*sy; pygame.draw.line(s,(90,107,118),(box.x+9,py),(box.right-9,py),max(2,int(ROAD*sy)))
+            py=int(box.y+9+y*sy); pygame.draw.line(s,(90,107,118),(box.x+9,py),(box.right-9,py),max(2,int(ROAD*sy)))
         t=self.target()
         if t: pygame.draw.circle(s,C["gold"],(int(box.x+9+t.x*sx),int(box.y+9+t.y*sy)),4)
         pygame.draw.circle(s,C["neon"],(int(box.x+9+self.player.x*sx),int(box.y+9+self.player.y*sy)),5)
