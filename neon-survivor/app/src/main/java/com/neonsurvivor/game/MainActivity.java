@@ -98,12 +98,12 @@ public class MainActivity extends Activity {
             Iterator<Obj> si=shards.iterator();while(si.hasNext()){Obj s=si.next();s.y+=s.vy*dt;if(dist(px,py,s.x,s.y)<s.r+20){si.remove();score+=50;hp=Math.min(5,hp+1);}}
             clean(shots);clean(hostile);
             for(Obj a:particles){a.x+=a.vx*dt;a.y+=a.vy*dt;a.hp-=dt;}
-            particles.removeIf(a->a.hp<=0);
+            Iterator<Obj> pit=particles.iterator();while(pit.hasNext()){if(pit.next().hp<=0)pit.remove();}
             if(kills>=wave*9 && enemies.isEmpty()){wave++;kills=0;banner="WAVE "+wave;bannerTime=1.8f;if(wave%5==0)bossMade=false;}
         }
         float dist(float a,float b,float x,float y){float dx=a-x,dy=b-y;return (float)Math.sqrt(dx*dx+dy*dy);}
         void move(ArrayList<Obj> list,float dt){for(Obj o:list){o.x+=o.vx*dt;o.y+=o.vy*dt;}}
-        void clean(ArrayList<Obj> list){list.removeIf(o->o.hp<0||o.x< -30||o.x>w+30||o.y< -30||o.y>h+30);}
+        void clean(ArrayList<Obj> list){Iterator<Obj> it=list.iterator();while(it.hasNext()){Obj o=it.next();if(o.hp<0||o.x< -30||o.x>w+30||o.y< -30||o.y>h+30)it.remove();}}
         void spawnEnemy(){float x=random.nextBoolean()?-25:w+25,y=100+random.nextFloat()*(h-120);Obj e=new Obj(x,y,random.nextFloat()*5+13,1);e.vx=55+wave*5;e.hp=1+(wave/4);enemies.add(e);}
         void spawnBoss(){Obj e=new Obj(w/2,-50,34,2);e.vx=24+wave*2;e.hp=18+wave*3;enemies.add(e);banner="BOSS INCOMING";bannerTime=2;}
         void drop(float x,float y){Obj s=new Obj(x,y,7,0);s.vy=30;shards.add(s);}
