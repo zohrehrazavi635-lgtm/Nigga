@@ -149,24 +149,21 @@ public class MainActivity extends Activity {
         else {addSystem("اول به یک اتاق وصل شوید یا میزبانی را شروع کنید.");}
     }
     void receive(JSONObject p){runOnUiThread(()->{
-        String type=p.optString("type");
-        if(type.equals("edit")||type.equals("delete")){
-            String target=p.optString("target");
-            for(JSONObject item:history){if(item.optString("id").equals(target)){
-                if(type.equals("edit")){try{item.put("body",p.optString("body"));item.put("edited",true);}catch(Exception e){}}
-                else {try{item.put("type","deleted");item.put("body","این پیام حذف شد");item.put("deleted",true);}catch(Exception e){}}
-            }}
-            if(messages!=null){messages.removeAllViews();for(JSONObject item:history)renderWithoutHistory(item);}
-            persistHistory();return;
-        }
+        String type=p.optString("type"),target=p.optString("target");
+        if(type.equals("edit")){for(JSONObject item:history)if(item.optString("id").equals(target)){try{item.put("body",p.optString("body"));item.put("edited",true);}catch(Exception e){}}refreshMessages();persistHistory();return;}
+        if(type.equals("delete")){for(int i=history.size()-1;i>=0;i--)if(history.get(i).optString("id").equals(target))history.remove(i);refreshMessages();persistHistory();return;}
+        if(type.equals("reaction")){for(JSONObject item:history)if(item.optString("id").equals(target)){try{org.json.JSONArray a=item.optJSONArray("reactions");if(a==null)a=new org.json.JSONArray();JSONObject reaction=new JSONObject();reaction.put("from",p.optString("from"));reaction.put("emoji",p.optString("emoji","❤️"));a.put(reaction);item.put("reactions",a);}catch(Exception e){}}refreshMessages();persistHistory();return;}
+        if(type.equals("vote")){applyVote(p);refreshMessages();persistHistory();return;}
         render(p);persistHistory();
     });}
+    void refreshMessages(){if(messages==null)return;messages.removeAllViews();for(JSONObject item:history)renderWithoutHistory(item);}
     void sendText(){String s=input.getText().toString().trim();if(s.isEmpty())return;JSONObject p=packet("text",s);if(replyTarget!=null){try{p.put("replyText",replyTarget.optString("body"));p.put("replyFrom",replyTarget.optString("from"));p.put("replyId",replyTarget.optString("id"));}catch(Exception e){}replyTarget=null;input.setHint("پیام بنویسید…");}sendPacket(p);input.setText("");}
     void messageActions(JSONObject p){
         boolean mine=p.optString("from").equals(nickname);
         ArrayList<String> labels=new ArrayList<>();
         labels.add("پاسخ به پیام");labels.add("❤️ واکنش");labels.add("👍 واکنش");labels.add("😂 واکنش");
         labels.add("📌 سنجاق پیام");labels.add("🔖 ذخیره در پیام‌های نشان‌شده");labels.add("کپی متن");
+        labels.add("حذف از این دستگاه");
         if(mine&&!p.optBoolean("deleted")){labels.add("ویرایش پیام");labels.add("حذف برای همه");}
         String[] actions=labels.toArray(new String[0]);
         new android.app.AlertDialog.Builder(this).setTitle("عملیات پیام").setItems(actions,(d,w)->{
@@ -177,8 +174,16 @@ public class MainActivity extends Activity {
             else if(action.startsWith("🔖")){saveBookmarked(p);}
             else if(action.equals("کپی متن")){android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cm.setPrimaryClip(ClipData.newPlainText("message",p.optString("body")));Toast.makeText(this,"متن کپی شد",Toast.LENGTH_SHORT).show();}
             else if(action.equals("ویرایش پیام")){editMessage(p);}
+            else if(action.equals("حذف از این دستگاه")){removeMessageLocal(p.optString("id"));}
             else if(action.equals("حذف برای همه")){JSONObject del=packet("delete","");try{del.put("target",p.optString("id"));}catch(Exception e){}sendPacket(del);}
         }).show();
+    }
+    void removeMessageLocal(String id){for(int i=history.size()-1;i>=0;i--)if(history.get(i).optString("id").equals(id))history.remove(i);refreshMessages();persistHistory();}
+    void applyVote(JSONObject event){
+        String target=event.optString("target"),choice=event.optString("choice"),voter=event.optString("from");
+        for(JSONObject item:history)if(item.optString("id").equals(target)&&item.optString("type").equals("poll")){
+            try{JSONObject poll=new JSONObject(item.optString("body"));JSONObject votes=poll.optJSONObject("votes");if(votes==null)votes=new JSONObject();votes.put(voter,choice);poll.put("votes",votes);item.put("body",poll.toString());}catch(Exception e){}
+        }
     }
     void editMessage(JSONObject p){
         EditText edit=new EditText(this);edit.setText(p.optString("body"));edit.setMinLines(2);
@@ -205,15 +210,35 @@ public class MainActivity extends Activity {
             new android.app.AlertDialog.Builder(this).setTitle("پیام‌های نشان‌شده").setMessage(out.length()==0?"هنوز پیامی ذخیره نکرده‌ای.":out.toString()).setPositiveButton("بستن",null).show();
         }catch(Exception e){}
     }
-    void persistHistory(){try{org.json.JSONArray a=new org.json.JSONArray();int start=Math.max(0,history.size()-250);for(int i=start;i<history.size();i++){JSONObject saved=new JSONObject(history.get(i).toString());String type=saved.optString("type");if(type.equals("image")||type.equals("video")||type.equals("gif"))saved.put("body","");a.put(saved);}getSharedPreferences("lanwave",MODE_PRIVATE).edit().putString("history",a.toString()).apply();}catch(Exception e){}}
-    void loadHistory(){try{String raw=getSharedPreferences("lanwave",MODE_PRIVATE).getString("history","[]");org.json.JSONArray a=new org.json.JSONArray(raw);for(int i=0;i<a.length();i++){JSONObject p=a.getJSONObject(i);history.add(p);renderLoaded(p);}}catch(Exception e){}}
+    void persistHistory(){
+        try{
+            org.json.JSONArray a=new org.json.JSONArray();
+            synchronized(history){for(JSONObject item:history)a.put(new JSONObject(item.toString()));}
+            File temp=new File(getFilesDir(),"lanwave_history.tmp");
+            try(FileOutputStream out=new FileOutputStream(temp)){out.write(a.toString().getBytes("UTF-8"));out.getFD().sync();}
+            File target=new File(getFilesDir(),"lanwave_history.json");
+            if(target.exists()&&!target.delete())throw new IOException("cannot replace history");
+            if(!temp.renameTo(target))throw new IOException("cannot save history");
+        }catch(Exception e){runOnUiThread(()->Toast.makeText(this,"ذخیره تاریخچه ناموفق بود: "+e.getMessage(),Toast.LENGTH_LONG).show());}
+    }
+    void loadHistory(){
+        try{
+            File file=new File(getFilesDir(),"lanwave_history.json");
+            String raw;
+            if(file.exists()){ByteArrayOutputStream out=new ByteArrayOutputStream();try(FileInputStream in=new FileInputStream(file)){byte[] b=new byte[8192];int n;while((n=in.read(b))>0)out.write(b,0,n);}raw=out.toString("UTF-8");}
+            else raw=getSharedPreferences("lanwave",MODE_PRIVATE).getString("history","[]");
+            org.json.JSONArray a=new org.json.JSONArray(raw);
+            for(int i=0;i<a.length();i++){JSONObject p=a.getJSONObject(i);history.add(p);renderLoaded(p);}
+            if(!file.exists()&&a.length()>0)persistHistory();
+        }catch(Exception e){Toast.makeText(this,"خواندن تاریخچه ممکن نشد: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+    }
     void renderLoaded(JSONObject p){int n=history.size();render(p);while(history.size()>n)history.remove(history.size()-1);}
     void addSystem(String s){JSONObject p=packet("system",s);render(p);}
     void render(JSONObject p){
         history.add(p);
         String type=p.optString("type"),from=p.optString("from"),body=p.optString("body");
         if(type.equals("pin")){pinnedMessage=body;status.setText("📌 "+body);return;}
-        if(type.equals("reaction")){TextView r=text(p.optString("emoji","❤️")+" واکنش از "+from,12,accent);r.setGravity(Gravity.CENTER);messages.addView(r);scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));return;}
+        if(type.equals("reaction"))return;
         if(type.equals("system")){TextView t=text(body,12,muted);t.setGravity(Gravity.CENTER);t.setPadding(8,10,8,10);messages.addView(t);scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));return;}
         LinearLayout row=new LinearLayout(this);row.setGravity(from.equals(nickname)?Gravity.LEFT:Gravity.RIGHT);
         LinearLayout bubble=new LinearLayout(this);bubble.setOrientation(1);bubble.setPadding(12,8,12,8);bubble.setBackground(shape(from.equals(nickname)?(dark?0xff244b68:0xffd8f3dc):card,18));
@@ -234,10 +259,12 @@ public class MainActivity extends Activity {
                 }
             }catch(Exception e){bubble.addView(text(type.equals("gif")?"🎞 GIF: "+p.optString("name","فایل"):"▶ ویدئو: "+p.optString("name","فایل"),14,ink));}
         }
-        else if(type.equals("poll")){try{JSONObject poll=new JSONObject(body);bubble.addView(text(poll.optString("question"),16,ink));org.json.JSONArray opts=poll.getJSONArray("options");for(int i=0;i<opts.length();i++){final String choice=opts.getString(i);Button vote=button("◯ "+choice);vote.setOnClickListener(v->{sendPacket(packet("vote",poll.optString("question")+"|"+choice));vote.setText("✓ "+choice);vote.setEnabled(false);});bubble.addView(vote);}}catch(Exception e){}}
+        else if(type.equals("poll")){try{JSONObject poll=new JSONObject(body);bubble.addView(text("📊 "+poll.optString("question"),16,ink));org.json.JSONArray opts=poll.getJSONArray("options");JSONObject votes=poll.optJSONObject("votes");if(votes==null)votes=new JSONObject();for(int i=0;i<opts.length();i++){final String choice=opts.getString(i);Button vote=button("◯ "+choice);vote.setOnClickListener(v->{JSONObject event=packet("vote","");try{event.put("target",p.optString("id"));event.put("choice",choice);}catch(Exception e){}sendPacket(event);vote.setText("✓ "+choice);vote.setEnabled(false);});bubble.addView(vote);}int total=votes.length();TextView count=text("تعداد رأی‌ها: "+total,11,muted);bubble.addView(count);}catch(Exception e){}}
         else if(type.equals("location")){TextView loc=text("📍 موقعیت مکانی\n"+body,14,ink);bubble.addView(loc);}
         else bubble.addView(text(type.equals("deleted")?"این پیام حذف شد":body+(p.optBoolean("edited")?"  (ویرایش‌شده)":""),15,type.equals("deleted")?muted:ink));
         if(p.has("replyText")){TextView reply=text("↪ پاسخ به: "+p.optString("replyFrom")+" · "+p.optString("replyText"),11,muted);reply.setPadding(0,4,0,4);bubble.addView(reply,0);}
+        if(type.equals("poll")){try{JSONObject poll=new JSONObject(body);org.json.JSONArray opts=poll.getJSONArray("options");JSONObject votes=poll.optJSONObject("votes");if(votes==null)votes=new JSONObject();for(int i=0;i<opts.length();i++){String option=opts.getString(i);int count=0;java.util.Iterator<String> keys=votes.keys();while(keys.hasNext()){if(option.equals(votes.optString(keys.next())))count++;}TextView result=text("▰ "+option+"   ·   "+count+" رأی",12,accent);bubble.addView(result);}}catch(Exception e){}}
+        org.json.JSONArray reactions=p.optJSONArray("reactions");if(reactions!=null&&reactions.length()>0){LinkedHashMap<String,Integer> counts=new LinkedHashMap<>();for(int i=0;i<reactions.length();i++){JSONObject rx=reactions.optJSONObject(i);String em=rx==null?"❤️":rx.optString("emoji","❤️");counts.put(em,counts.containsKey(em)?counts.get(em)+1:1);}StringBuilder summary=new StringBuilder();for(String em:counts.keySet())summary.append(em).append(" ").append(counts.get(em)).append("   ");TextView chips=text(summary.toString(),12,accent);chips.setPadding(2,5,2,0);bubble.addView(chips);}
         TextView tm=text(p.optString("time"),10,muted);tm.setGravity(Gravity.LEFT);bubble.addView(tm);
         row.addView(bubble,new LinearLayout.LayoutParams(-2,-2));messages.addView(row);bubble.setOnLongClickListener(v->{messageActions(p);return true;});scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
     }
@@ -245,7 +272,16 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int req,int res,Intent data){super.onActivityResult(req,res,data);if(req==PICK_FILE&&res==RESULT_OK&&data!=null){try{InputStream in=getContentResolver().openInputStream(data.getData());ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n,total=0;while((n=in.read(buf))>0){total+=n;if(total>4*1024*1024)throw new Exception("حجم فایل برای این نسخه باید کمتر از ۴ مگابایت باشد.");out.write(buf,0,n);}in.close();String mime=getContentResolver().getType(data.getData());String type=mime!=null&&mime.equals("image/gif")?"gif":mime!=null&&mime.startsWith("video/")?"video":"image";String body=android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP);JSONObject p=packet(type,body);p.put("name",fileName(data.getData()));sendPacket(p);}catch(Exception e){addSystem("ارسال فایل ناموفق: "+e.getMessage());}}}
     String fileName(android.net.Uri uri){try(android.database.Cursor c=getContentResolver().query(uri,null,null,null,null)){if(c!=null&&c.moveToFirst()){int i=c.getColumnIndex(OpenableColumns.DISPLAY_NAME);if(i>=0)return c.getString(i);}}catch(Exception e){}return "فایل";}
     void emojiDialog(){String[] em={"😀","😂","🥲","😍","🔥","👍","❤️","😭","🤝","🎉","😎","💀","🚀","👏","🤔","🥳"};new android.app.AlertDialog.Builder(this).setTitle("استیکر و ایموجی").setItems(em,(d,w)->input.append(em[w])).show();}
-    void createPoll(){LinearLayout box=new LinearLayout(this);box.setPadding(18,4,18,4);box.setOrientation(1);EditText q=new EditText(this);q.setHint("سؤال نظرسنجی");box.addView(q);EditText a=new EditText(this);a.setHint("گزینه اول");box.addView(a);EditText b=new EditText(this);b.setHint("گزینه دوم");box.addView(b);new android.app.AlertDialog.Builder(this).setTitle("نظرسنجی جدید").setView(box).setPositiveButton("ارسال",(d,w)->{try{org.json.JSONArray opts=new org.json.JSONArray();opts.put(a.getText().toString());opts.put(b.getText().toString());JSONObject obj=new JSONObject();obj.put("question",q.getText().toString());obj.put("options",opts);sendPacket(packet("poll",obj.toString()));}catch(Exception e){}}).setNegativeButton("لغو",null).show();}
+    void createPoll(){
+        LinearLayout box=new LinearLayout(this);box.setPadding(18,4,18,4);box.setOrientation(1);
+        EditText q=new EditText(this);q.setHint("سؤال نظرسنجی");box.addView(q);
+        ArrayList<EditText> fields=new ArrayList<>();
+        for(int i=0;i<6;i++){EditText option=new EditText(this);option.setHint("گزینه "+(i+1));box.addView(option);fields.add(option);}
+        new android.app.AlertDialog.Builder(this).setTitle("📊 ساخت نظرسنجی").setMessage("حداقل دو گزینه وارد کن. هر نفر یک رأی دارد.").setView(box).setPositiveButton("ارسال",(d,w)->{
+            try{String question=q.getText().toString().trim();org.json.JSONArray opts=new org.json.JSONArray();for(EditText field:fields){String value=field.getText().toString().trim();if(!value.isEmpty()&&!containsOption(opts,value))opts.put(value);}if(question.isEmpty()||opts.length()<2){Toast.makeText(this,"سؤال و حداقل دو گزینه لازم است",Toast.LENGTH_SHORT).show();return;}JSONObject obj=new JSONObject();obj.put("question",question);obj.put("options",opts);obj.put("votes",new JSONObject());sendPacket(packet("poll",obj.toString()));}catch(Exception e){}
+        }).setNegativeButton("لغو",null).show();
+    }
+    boolean containsOption(org.json.JSONArray options,String value){for(int i=0;i<options.length();i++)if(value.equalsIgnoreCase(options.optString(i)))return true;return false;}
     void shareLocation(){
         if(Build.VERSION.SDK_INT>=23&&checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION},LOC_REQ);return;}
         try{LocationManager lm=(LocationManager)getSystemService(LOCATION_SERVICE);Location l=lm.getLastKnownLocation(LocationManager.GPS_PROVIDER);if(l==null)l=lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);if(l==null){addSystem("موقعیت فعلی در دسترس نیست. GPS را روشن کنید.");return;}sendPacket(packet("location",String.format(Locale.US,"%.5f, %.5f",l.getLatitude(),l.getLongitude())));}catch(Exception e){addSystem("دسترسی به موقعیت ممکن نشد.");}
