@@ -130,13 +130,18 @@ public class MainActivity extends Activity {
     }
     void setStatus(String s){runOnUiThread(()->status.setText(s));}
     void startHost(){
-        new Thread(()->{try{server=new ServerSocket(PORT);hosting=true;connected=true;setStatus("میزبان • "+localIp()+":"+PORT);while(!server.isClosed()){Socket s=server.accept();peers.add(s);new Thread(()->readSocket(s,true)).start();}}catch(Exception e){setStatus("خطای میزبان: "+e.getMessage());}}).start();
+        new Thread(()->{try{server=new ServerSocket(PORT);hosting=true;connected=true;setStatus("میزبان • "+localIp()+":"+PORT);while(!server.isClosed()){Socket s=server.accept();peers.add(s);sendHistoryToPeer(s);new Thread(()->readSocket(s,true)).start();}}catch(Exception e){setStatus("خطای میزبان: "+e.getMessage());}}).start();
         addSystem("اتاق ساخته شد. IP میزبان: "+localIp()+" | پورت "+PORT);
     }
     void connect(String ip){
         if(ip.isEmpty()){addSystem("IP وارد نشده است.");return;}
         new Thread(()->{try{client=new Socket();client.connect(new InetSocketAddress(ip,PORT),6000);clientOut=new PrintWriter(new OutputStreamWriter(client.getOutputStream(),"UTF-8"),true);connected=true;setStatus("متصل به "+ip);sendPacket(packet("system",nickname+" وارد گفتگو شد."));readSocket(client,false);}catch(Exception e){setStatus("اتصال ناموفق");addSystem("اتصال برقرار نشد: "+e.getMessage());}}).start();
     }
+    void sendHistoryToPeer(Socket socket){
+        try{PrintWriter out=new PrintWriter(new OutputStreamWriter(socket.getOutputStream(),"UTF-8"),true);synchronized(history){for(JSONObject item:history)out.println(item.toString());}}
+        catch(Exception e){try{socket.close();}catch(Exception ignored){}}
+    }
+    boolean hasMessage(String id){if(id==null||id.isEmpty())return false;for(JSONObject item:history)if(id.equals(item.optString("id")))return true;return false;}
     void readSocket(Socket s,boolean fromHost){
         try{BufferedReader r=new BufferedReader(new InputStreamReader(s.getInputStream(),"UTF-8"));String line;while((line=r.readLine())!=null){JSONObject p=new JSONObject(line);if(fromHost)broadcast(line,s);receive(p);}}catch(Exception e){}finally{if(fromHost)peers.remove(s);}
     }
@@ -154,6 +159,7 @@ public class MainActivity extends Activity {
         if(type.equals("delete")){for(int i=history.size()-1;i>=0;i--)if(history.get(i).optString("id").equals(target))history.remove(i);refreshMessages();persistHistory();return;}
         if(type.equals("reaction")){for(JSONObject item:history)if(item.optString("id").equals(target)){try{org.json.JSONArray a=item.optJSONArray("reactions");if(a==null)a=new org.json.JSONArray();JSONObject reaction=new JSONObject();reaction.put("from",p.optString("from"));reaction.put("emoji",p.optString("emoji","❤️"));a.put(reaction);item.put("reactions",a);}catch(Exception e){}}refreshMessages();persistHistory();return;}
         if(type.equals("vote")){applyVote(p);refreshMessages();persistHistory();return;}
+        if(hasMessage(p.optString("id")))return;
         render(p);persistHistory();
     });}
     void refreshMessages(){if(messages==null)return;messages.removeAllViews();for(JSONObject item:history)renderWithoutHistory(item);}
@@ -233,7 +239,7 @@ public class MainActivity extends Activity {
         }catch(Exception e){Toast.makeText(this,"خواندن تاریخچه ممکن نشد: "+e.getMessage(),Toast.LENGTH_LONG).show();}
     }
     void renderLoaded(JSONObject p){int n=history.size();render(p);while(history.size()>n)history.remove(history.size()-1);}
-    void addSystem(String s){JSONObject p=packet("system",s);render(p);}
+    void addSystem(String s){JSONObject p=packet("system",s);render(p);persistHistory();}
     void render(JSONObject p){
         history.add(p);
         String type=p.optString("type"),from=p.optString("from"),body=p.optString("body");
