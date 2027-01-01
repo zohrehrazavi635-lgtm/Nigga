@@ -179,22 +179,40 @@ public class MainActivity extends Activity {
     synchronized void broadcast(String line,Socket except){ArrayList<Socket> snapshot=new ArrayList<>(peers);ArrayList<Socket> failed=new ArrayList<>();for(Socket p:snapshot){if(p==except)continue;try{PrintWriter o=new PrintWriter(new OutputStreamWriter(p.getOutputStream(),"UTF-8"),true);o.println(line);if(o.checkError())failed.add(p);}catch(Exception e){failed.add(p);}}for(Socket p:failed){peers.remove(p);try{p.close();}catch(Exception ignored){}}}
     JSONObject packet(String type,String body){JSONObject p=new JSONObject();try{p.put("type",type);p.put("body",body);p.put("from",nickname);p.put("fromId",profileId);p.put("profilePhoto",profilePhotoData.isEmpty()?profilePhoto:"data64:"+profilePhotoData);p.put("id",UUID.randomUUID().toString());p.put("time",new SimpleDateFormat("HH:mm",Locale.getDefault()).format(new Date()));}catch(Exception e){}return p;}
     void sendPacket(JSONObject p){
-        String line=p.toString();
-        if(hosting){receive(p);broadcast(line,null);}
-        else if(clientOut!=null){receive(p);clientOut.println(line);}
-        else {addSystem("اول به یک اتاق وصل شوید یا میزبانی را شروع کنید.");}
+        if(p==null)return;
+        final String line=p.toString();
+        if(hosting){
+            receive(p);
+            // Socket writes must never block the UI thread.
+            new Thread(()->broadcast(line,null),"LanWave-send").start();
+        }else if(clientOut!=null){
+            receive(p);
+            final PrintWriter out=clientOut;
+            new Thread(()->{synchronized(out){out.println(line);if(out.checkError())setStatus("ارسال ناموفق؛ اتصال را بررسی کنید");}},"LanWave-send").start();
+        }else{
+            addSystem("اول به یک اتاق وصل شوید یا میزبانی را شروع کنید.");
+        }
     }
-    void receive(JSONObject p){runOnUiThread(()->{
-        String type=p.optString("type"),target=p.optString("target");
-        if(type.equals("spaces_sync")){try{mergeSpaces(new org.json.JSONArray(p.optString("body","[]")));}catch(Exception ignored){}return;}
-        if(type.equals("space_update")){try{upsertSpace(new JSONObject(p.optString("body","{}")));}catch(Exception ignored){}return;}
-        if(type.equals("edit")){for(JSONObject item:history)if(item.optString("id").equals(target)){try{item.put("body",p.optString("body"));item.put("edited",true);}catch(Exception e){}}refreshMessages();persistHistory();return;}
-        if(type.equals("delete")){for(int i=history.size()-1;i>=0;i--)if(history.get(i).optString("id").equals(target))history.remove(i);refreshMessages();persistHistory();return;}
-        if(type.equals("reaction")){for(JSONObject item:history)if(item.optString("id").equals(target)){try{org.json.JSONArray a=item.optJSONArray("reactions");if(a==null)a=new org.json.JSONArray();JSONObject reaction=new JSONObject();reaction.put("from",p.optString("from"));reaction.put("emoji",p.optString("emoji","❤️"));a.put(reaction);item.put("reactions",a);}catch(Exception e){}}refreshMessages();persistHistory();return;}
-        if(type.equals("vote")){applyVote(p);refreshMessages();persistHistory();return;}
-        if(hasMessage(p.optString("id")))return;
-        render(p);persistHistory();
-    });}
+    void receive(JSONObject p){
+        if(p==null)return;
+        runOnUiThread(()->{
+            try{
+                String type=p.optString("type"),target=p.optString("target");
+                if(type.equals("spaces_sync")){try{mergeSpaces(new org.json.JSONArray(p.optString("body","[]")));}catch(Exception ignored){}return;}
+                if(type.equals("space_update")){try{upsertSpace(new JSONObject(p.optString("body","{}")));}catch(Exception ignored){}return;}
+                if(type.equals("edit")){for(JSONObject item:history)if(item.optString("id").equals(target)){try{item.put("body",p.optString("body"));item.put("edited",true);}catch(Exception e){}}refreshMessages();persistHistory();return;}
+                if(type.equals("delete")){for(int i=history.size()-1;i>=0;i--)if(history.get(i).optString("id").equals(target))history.remove(i);refreshMessages();persistHistory();return;}
+                if(type.equals("reaction")){for(JSONObject item:history)if(item.optString("id").equals(target)){try{org.json.JSONArray a=item.optJSONArray("reactions");if(a==null)a=new org.json.JSONArray();JSONObject reaction=new JSONObject();reaction.put("from",p.optString("from"));reaction.put("emoji",p.optString("emoji","❤️"));a.put(reaction);item.put("reactions",a);}catch(Exception e){}}refreshMessages();persistHistory();return;}
+                if(type.equals("vote")){applyVote(p);refreshMessages();persistHistory();return;}
+                if(hasMessage(p.optString("id")))return;
+                render(p);
+                persistHistory();
+            }catch(Throwable error){
+                android.util.Log.e("LanWave","Message receive/render failed",error);
+                Toast.makeText(MainActivity.this,"نمایش پیام با خطا روبه‌رو شد",Toast.LENGTH_LONG).show();
+            }
+        });
+    }
     void refreshMessages(){if(messages==null)return;messages.removeAllViews();ArrayList<JSONObject> snapshot=new ArrayList<>(history);for(JSONObject item:snapshot)renderWithoutHistory(item);}
     String replyPreview(JSONObject source){
         String type=source.optString("type","text"),body=source.optString("body","");
@@ -205,7 +223,26 @@ public class MainActivity extends Activity {
         body=body.replace("\\n"," ").trim();
         return body.length()>100?body.substring(0,100)+"…":body;
     }
-    void sendText(){String s=input.getText().toString().trim();if(s.isEmpty())return;JSONObject p=packet("text",s);if(replyTarget!=null){try{p.put("replyText",replyPreview(replyTarget));p.put("replyFrom",replyTarget.optString("from"));p.put("replyId",replyTarget.optString("id"));}catch(Exception e){}replyTarget=null;input.setHint("پیام بنویسید…");}sendPacket(p);input.setText("");}
+    void sendText(){
+        if(input==null)return;
+        String s=input.getText().toString().trim();
+        if(s.isEmpty())return;
+        try{
+            JSONObject p=packet("text",s);
+            if(replyTarget!=null){
+                p.put("replyText",replyPreview(replyTarget));
+                p.put("replyFrom",replyTarget.optString("from"));
+                p.put("replyId",replyTarget.optString("id"));
+            }
+            sendPacket(p);
+            input.setText("");
+            replyTarget=null;
+            input.setHint("پیام بنویسید…");
+        }catch(Throwable error){
+            android.util.Log.e("LanWave","Text send failed",error);
+            Toast.makeText(this,"ارسال پیام ناموفق بود",Toast.LENGTH_LONG).show();
+        }
+    }
     void messageActions(JSONObject p){
         boolean mine=p.optString("from").equals(nickname);
         ArrayList<String> labels=new ArrayList<>();
