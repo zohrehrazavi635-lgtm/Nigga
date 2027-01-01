@@ -91,7 +91,7 @@ class Game:
                 self.traffic.append(Traffic((x+34,random.randint(100,WORLD_H-100)),"y",1 if i%4==1 else -1,self.palette[i],random.randint(70,108)))
         self.player_image=car_surface((54,204,197))
         self.traffic_images=[car_surface(c) for c in self.palette]
-        self.toast=""; self.toast_time=0; self.reset_run()
+        self.toast=""; self.toast_time=0; self.touch_points={}; self.touch_keys=set(); self.reset_run()
         self.state="menu"
 
     def reset_run(self):
@@ -128,11 +128,12 @@ class Game:
     def update(self,dt):
         if self.state!="play": return
         k=pygame.key.get_pressed()
-        if k[pygame.K_w] or k[pygame.K_UP]: self.speed+=300*dt
-        if k[pygame.K_s] or k[pygame.K_DOWN]: self.speed-=260*dt
+        down=lambda key: bool(k[key] or key in self.touch_keys)
+        if down(pygame.K_w) or down(pygame.K_UP): self.speed+=300*dt
+        if down(pygame.K_s) or down(pygame.K_DOWN): self.speed-=260*dt
         self.speed*=max(0.,1.-1.25*dt); self.speed=clamp(self.speed,-125,315)
         if abs(self.speed)>5:
-            turn=(1 if k[pygame.K_d] or k[pygame.K_RIGHT] else 0)-(1 if k[pygame.K_a] or k[pygame.K_LEFT] else 0)
+            turn=(1 if down(pygame.K_d) or down(pygame.K_RIGHT) else 0)-(1 if down(pygame.K_a) or down(pygame.K_LEFT) else 0)
             self.angle+=turn*1.9*dt*(1 if self.speed>=0 else -1)*min(1.,abs(self.speed)/85)
         old=self.player.copy()
         self.player+=pygame.Vector2(math.cos(self.angle),math.sin(self.angle))*self.speed*dt
@@ -228,7 +229,46 @@ class Game:
         if target and self.player.distance_to(target)<64:
             box=pygame.Rect(WIDTH//2-135,HEIGHT-72,270,42); pygame.draw.rect(s,(14,38,48),box,border_radius=10)
             draw_text(s,"[ E ]  INTERACT",FONT,C["neon"],box.center,"center")
-    def overlay(self,s,title,subtitle):
+
+    def touch_control(self, finger_id, x, y, pressed=True):
+        x=int(x*WIDTH); y=int(y*HEIGHT)
+        controls=[
+            (pygame.Rect(24,HEIGHT-126,92,92),pygame.K_a),
+            (pygame.Rect(126,HEIGHT-126,92,92),pygame.K_d),
+            (pygame.Rect(WIDTH-116,HEIGHT-224,92,92),pygame.K_w),
+            (pygame.Rect(WIDTH-116,HEIGHT-124,92,92),pygame.K_s),
+            (pygame.Rect(WIDTH-252,HEIGHT-112,122,82),pygame.K_e)]
+        key=next((k for r,k in controls if r.collidepoint(x,y)),None)
+        if pressed and key is not None:
+            self.touch_points[finger_id]=key
+        else:
+            self.touch_points.pop(finger_id,None)
+        self.touch_keys=set(self.touch_points.values())
+        if pressed and key==pygame.K_e:
+            self.interact()
+        if pressed and self.state=="menu":
+            self.start()
+        elif pressed and self.state=="pause":
+            self.state="play"
+        elif pressed and self.state=="win":
+            self.state="menu"
+
+    def draw_touch_controls(self,s):
+        controls=[
+            (pygame.Rect(24,HEIGHT-126,92,92),"LEFT",pygame.K_a),
+            (pygame.Rect(126,HEIGHT-126,92,92),"RIGHT",pygame.K_d),
+            (pygame.Rect(WIDTH-116,HEIGHT-224,92,92),"GAS",pygame.K_w),
+            (pygame.Rect(WIDTH-116,HEIGHT-124,92,92),"BRAKE",pygame.K_s),
+            (pygame.Rect(WIDTH-252,HEIGHT-112,122,82),"ACTION",pygame.K_e)]
+        for rect,label,key in controls:
+            active=key in self.touch_keys
+            fill=(22,104,111,210) if active else (7,18,29,165)
+            layer=pygame.Surface((rect.width,rect.height),pygame.SRCALPHA)
+            pygame.draw.rect(layer,fill,(0,0,rect.width,rect.height),border_radius=18)
+            pygame.draw.rect(layer,(83,207,205,220),layer.get_rect(),2,border_radius=18)
+            s.blit(layer,rect.topleft)
+            draw_text(s,label,SMALL,C["white"],rect.center,"center")
+\n    def overlay(self,s,title,subtitle):
         shade=pygame.Surface((WIDTH,HEIGHT),pygame.SRCALPHA); shade.fill((3,8,15,185)); s.blit(shade,(0,0))
         draw_text(s,title,BIG,C["white"],(WIDTH//2,HEIGHT//2-40),"center")
         draw_text(s,subtitle,FONT,C["neon"],(WIDTH//2,HEIGHT//2+30),"center")
@@ -260,7 +300,7 @@ class Game:
             p=self.screen_pos(car.pos); img=pygame.transform.rotate(self.traffic_images[i],-car.angle)
             s.blit(img,img.get_rect(center=p))
         p=self.screen_pos(self.player); img=pygame.transform.rotate(self.player_image,-math.degrees(self.angle))
-        s.blit(img,img.get_rect(center=p)); self.draw_hud(s)
+        s.blit(img,img.get_rect(center=p)); self.draw_hud(s); self.draw_touch_controls(s)
         if self.state=="pause": self.overlay(s,"PAUSED","ESC resume   •   R restart   •   Q title")
         elif self.state=="win": self.overlay(s,"CITY CLEARED!","All deliveries complete  •  Final cash: $"+str(self.cash)+"  •  ENTER")
 
@@ -273,6 +313,17 @@ def main():
             if e.type==pygame.QUIT: running=False
             elif e.type==pygame.VIDEORESIZE and not game.fullscreen:
                 WIDTH=max(960,e.w); HEIGHT=max(600,e.h); SCREEN=pygame.display.set_mode((WIDTH,HEIGHT),pygame.RESIZABLE)
+
+            elif e.type in (pygame.FINGERDOWN,pygame.FINGERMOTION):
+                game.touch_control(e.finger_id,e.x,e.y,True)
+            elif e.type==pygame.FINGERUP:
+                game.touch_control(e.finger_id,e.x,e.y,False)
+            elif e.type==pygame.MOUSEBUTTONDOWN and pygame.mouse.get_focused():
+                if pygame.display.get_driver()=="android":
+                    mx,my=e.pos
+                    game.touch_control(-1,mx/WIDTH,my/HEIGHT,True)
+            elif e.type==pygame.MOUSEBUTTONUP:
+                game.touch_control(-1,0,0,False)
             elif e.type==pygame.KEYDOWN:
                 if e.key==pygame.K_F11:
                     game.fullscreen=not game.fullscreen
