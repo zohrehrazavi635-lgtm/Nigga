@@ -1,0 +1,142 @@
+package com.lanwave.chat;
+
+import android.Manifest;
+import android.app.Activity;
+import android.os.Bundle;
+import android.os.Build;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.BitmapFactory;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.location.Location;
+import android.location.LocationManager;
+import android.net.wifi.WifiManager;
+import android.provider.OpenableColumns;
+import android.view.Gravity;
+import android.view.View;
+import android.view.inputmethod.InputMethodManager;
+import android.content.Context;
+import android.widget.*;
+import org.json.JSONObject;
+import java.io.*;
+import java.net.*;
+import java.text.SimpleDateFormat;
+import java.util.*;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+public class MainActivity extends Activity {
+    static final int PORT=38765, PICK_FILE=41, LOC_REQ=42;
+    LinearLayout root, messages, topBar, composer, attachPanel;
+    ScrollView scroll;
+    EditText input;
+    TextView status, title;
+    boolean dark=false, hosting=false, connected=false;
+    String nickname="کاربر";
+    ServerSocket server;
+    Socket client;
+    PrintWriter clientOut;
+    final List<Socket> peers=new CopyOnWriteArrayList<>();
+    final List<JSONObject> history=new ArrayList<>();
+    int bg=0xfff2f5f9, card=Color.WHITE, ink=0xff17212b, muted=0xff75818d, accent=0xff3390ec;
+    @Override public void onCreate(Bundle b){super.onCreate(b); buildUi(); showConnectDialog();}
+    GradientDrawable shape(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);return d;}
+    TextView text(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setGravity(Gravity.CENTER_VERTICAL);return t;}
+    Button button(String s){Button b=new Button(this);b.setText(s);b.setTextSize(12);b.setAllCaps(false);return b;}
+    void buildUi(){
+        root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(bg);root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);setContentView(root);
+        topBar=new LinearLayout(this);topBar.setGravity(Gravity.CENTER_VERTICAL);topBar.setPadding(14,8,14,8);topBar.setBackgroundColor(card);
+        title=text("LanWave",20,ink);title.setTypeface(null,Typeface.BOLD);
+        status=text("آفلاین • شبکه محلی",11,muted);
+        LinearLayout names=new LinearLayout(this);names.setOrientation(1);names.addView(title);names.addView(status);
+        topBar.addView(names,new LinearLayout.LayoutParams(0,-2,1));
+        Button search=button("⌕");search.setOnClickListener(v->searchDialog());topBar.addView(search);
+        Button menu=button("☰");menu.setOnClickListener(v->optionsDialog());topBar.addView(menu);
+        root.addView(topBar);
+        View line=new View(this);line.setBackgroundColor(0xffdce3ea);root.addView(line,new LinearLayout.LayoutParams(-1,1));
+        scroll=new ScrollView(this);scroll.setFillViewport(true);
+        messages=new LinearLayout(this);messages.setPadding(12,14,12,14);messages.setOrientation(1);
+        scroll.addView(messages);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        composer=new LinearLayout(this);composer.setGravity(Gravity.CENTER_VERTICAL);composer.setPadding(6,6,6,6);composer.setBackgroundColor(card);
+        Button plus=button("＋");plus.setTextSize(23);plus.setTextColor(accent);plus.setOnClickListener(v->toggleAttach());composer.addView(plus);
+        input=new EditText(this);input.setSingleLine(false);input.setMaxLines(4);input.setTextSize(15);input.setHint("پیام بنویسید…");input.setPadding(12,8,12,8);input.setBackground(shape(bg,28));composer.addView(input,new LinearLayout.LayoutParams(0,-2,1));
+        Button emoji=button("☺");emoji.setTextSize(22);emoji.setOnClickListener(v->emojiDialog());composer.addView(emoji);
+        Button send=button("➤");send.setTextSize(20);send.setTextColor(Color.WHITE);send.setBackground(shape(accent,40));send.setOnClickListener(v->sendText());composer.addView(send);
+        root.addView(composer);
+        attachPanel=new LinearLayout(this);attachPanel.setPadding(6,4,6,8);attachPanel.setGravity(Gravity.CENTER);attachPanel.setVisibility(View.GONE);attachPanel.setBackgroundColor(card);
+        addAttach("عکس", "image/*");addAttach("ویدئو", "video/*");addAttach("GIF", "image/gif");
+        Button loc=button("موقعیت");loc.setOnClickListener(v->shareLocation());attachPanel.addView(loc);
+        Button poll=button("نظرسنجی");poll.setOnClickListener(v->createPoll());attachPanel.addView(poll);
+        root.addView(attachPanel);
+        addSystem("به LanWave خوش آمدید. برای شروع، یک گوشی اتاق را میزبانی کند و بقیه با IP آن متصل شوند.");
+    }
+    void addAttach(String label,String mime){Button b=button(label);b.setOnClickListener(v->pick(mime));attachPanel.addView(b);}
+    void toggleAttach(){attachPanel.setVisibility(attachPanel.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);}
+    void showConnectDialog(){
+        LinearLayout box=new LinearLayout(this);box.setPadding(22,8,22,4);box.setOrientation(1);
+        EditText nick=new EditText(this);nick.setHint("نام نمایشی");nick.setText(nickname);box.addView(nick);
+        EditText ip=new EditText(this);ip.setHint("IP گوشی میزبان (برای اتصال)");ip.setInputType( android.text.InputType.TYPE_CLASS_TEXT);box.addView(ip);
+        new android.app.AlertDialog.Builder(this).setTitle("ورود به شبکه محلی").setMessage("همه گوشی‌ها باید به یک Wi‑Fi وصل باشند. یک گوشی میزبان شود.").setView(box)
+        .setPositiveButton("میزبانی اتاق",(d,w)->{nickname=nick.getText().toString().trim();if(nickname.isEmpty())nickname="میزبان";startHost();})
+        .setNeutralButton("اتصال به میزبان",(d,w)->{nickname=nick.getText().toString().trim();if(nickname.isEmpty())nickname="کاربر";connect(ip.getText().toString().trim());})
+        .setNegativeButton("بعداً",(d,w)->{}).show();
+    }
+    String localIp(){
+        try{WifiManager wm=(WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);int x=wm.getConnectionInfo().getIpAddress();return (x&255)+"."+((x>>8)&255)+"."+((x>>16)&255)+"."+((x>>24)&255);}catch(Exception e){return "IP نامشخص";}
+    }
+    void setStatus(String s){runOnUiThread(()->status.setText(s));}
+    void startHost(){
+        new Thread(()->{try{server=new ServerSocket(PORT);hosting=true;connected=true;setStatus("میزبان • "+localIp()+":"+PORT);while(!server.isClosed()){Socket s=server.accept();peers.add(s);new Thread(()->readSocket(s,true)).start();}}catch(Exception e){setStatus("خطای میزبان: "+e.getMessage());}}).start();
+        addSystem("اتاق ساخته شد. IP میزبان: "+localIp()+" | پورت "+PORT);
+    }
+    void connect(String ip){
+        if(ip.isEmpty()){addSystem("IP وارد نشده است.");return;}
+        new Thread(()->{try{client=new Socket();client.connect(new InetSocketAddress(ip,PORT),6000);clientOut=new PrintWriter(new OutputStreamWriter(client.getOutputStream(),"UTF-8"),true);connected=true;setStatus("متصل به "+ip);sendPacket(packet("system",nickname+" وارد گفتگو شد."));readSocket(client,false);}catch(Exception e){setStatus("اتصال ناموفق");addSystem("اتصال برقرار نشد: "+e.getMessage());}}).start();
+    }
+    void readSocket(Socket s,boolean fromHost){
+        try{BufferedReader r=new BufferedReader(new InputStreamReader(s.getInputStream(),"UTF-8"));String line;while((line=r.readLine())!=null){JSONObject p=new JSONObject(line);if(fromHost)broadcast(line,s);receive(p);}}catch(Exception e){}finally{if(fromHost)peers.remove(s);}
+    }
+    synchronized void broadcast(String line,Socket except){for(Socket p:peers){if(p==except)continue;try{PrintWriter o=new PrintWriter(new OutputStreamWriter(p.getOutputStream(),"UTF-8"),true);o.println(line);}catch(Exception e){peers.remove(p);}}}
+    JSONObject packet(String type,String body){JSONObject p=new JSONObject();try{p.put("type",type);p.put("body",body);p.put("from",nickname);p.put("time",new SimpleDateFormat("HH:mm",Locale.getDefault()).format(new Date()));}catch(Exception e){}return p;}
+    void sendPacket(JSONObject p){
+        String line=p.toString();
+        if(hosting){receive(p);broadcast(line,null);}
+        else if(clientOut!=null){clientOut.println(line);}
+        else {addSystem("اول به یک اتاق وصل شوید یا میزبانی را شروع کنید.");}
+    }
+    void receive(JSONObject p){runOnUiThread(()->render(p));}
+    void sendText(){String s=input.getText().toString().trim();if(s.isEmpty())return;sendPacket(packet("text",s));input.setText("");}
+    void addSystem(String s){JSONObject p=packet("system",s);render(p);}
+    void render(JSONObject p){
+        history.add(p);
+        String type=p.optString("type"),from=p.optString("from"),body=p.optString("body");
+        if(type.equals("system")){TextView t=text(body,12,muted);t.setGravity(Gravity.CENTER);t.setPadding(8,10,8,10);messages.addView(t);scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));return;}
+        LinearLayout row=new LinearLayout(this);row.setGravity(from.equals(nickname)?Gravity.LEFT:Gravity.RIGHT);
+        LinearLayout bubble=new LinearLayout(this);bubble.setOrientation(1);bubble.setPadding(12,8,12,8);bubble.setBackground(shape(from.equals(nickname)?(dark?0xff244b68:0xffd8f3dc):card,18));
+        TextView who=text(from.equals(nickname)?"شما":from,11,accent);who.setTypeface(null,Typeface.BOLD);bubble.addView(who);
+        if(type.equals("image")){
+            try{byte[] bytes=Base64.getDecoder().decode(body);android.graphics.Bitmap bm=BitmapFactory.decodeByteArray(bytes,0,bytes.length);ImageView im=new ImageView(this);im.setImageBitmap(bm);im.setAdjustViewBounds(true);im.setMaxHeight(280);bubble.addView(im);}catch(Exception e){bubble.addView(text("تصویر پیوست‌شده",14,ink));}
+        } else if(type.equals("video")||type.equals("gif")){bubble.addView(text(type.equals("gif")?"🎞 GIF":"▶ ویدئو: "+body,15,ink));}
+        else if(type.equals("poll")){try{JSONObject poll=new JSONObject(body);bubble.addView(text(poll.optString("question"),16,ink));org.json.JSONArray opts=poll.getJSONArray("options");for(int i=0;i<opts.length();i++){final String choice=opts.getString(i);Button vote=button("◯ "+choice);vote.setOnClickListener(v->{sendPacket(packet("vote",poll.optString("question")+"|"+choice));vote.setText("✓ "+choice);vote.setEnabled(false);});bubble.addView(vote);}}catch(Exception e){}}
+        else if(type.equals("location")){TextView loc=text("📍 موقعیت مکانی\n"+body,14,ink);bubble.addView(loc);}
+        else bubble.addView(text(body,15,ink));
+        TextView tm=text(p.optString("time"),10,muted);tm.setGravity(Gravity.LEFT);bubble.addView(tm);
+        row.addView(bubble,new LinearLayout.LayoutParams(-2,-2));messages.addView(row);scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+    }
+    void pick(String mime){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType(mime);i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,PICK_FILE);}
+    @Override protected void onActivityResult(int req,int res,Intent data){super.onActivityResult(req,res,data);if(req==PICK_FILE&&res==RESULT_OK&&data!=null){try{InputStream in=getContentResolver().openInputStream(data.getData());ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n,total=0;while((n=in.read(buf))>0){total+=n;if(total>4*1024*1024)throw new Exception("حجم فایل برای این نسخه باید کمتر از ۴ مگابایت باشد.");out.write(buf,0,n);}in.close();String mime=getContentResolver().getType(data.getData());String type=mime!=null&&mime.equals("image/gif")?"gif":mime!=null&&mime.startsWith("video/")?"video":"image";String body=Base64.getEncoder().encodeToString(out.toByteArray());JSONObject p=packet(type,body);p.put("name",fileName(data.getData()));sendPacket(p);}catch(Exception e){addSystem("ارسال فایل ناموفق: "+e.getMessage());}}}
+    String fileName(android.net.Uri uri){try(android.database.Cursor c=getContentResolver().query(uri,null,null,null,null)){if(c!=null&&c.moveToFirst()){int i=c.getColumnIndex(OpenableColumns.DISPLAY_NAME);if(i>=0)return c.getString(i);}}catch(Exception e){}return "فایل";}
+    void emojiDialog(){String[] em={"😀","😂","🥲","😍","🔥","👍","❤️","😭","🤝","🎉","😎","💀","🚀","👏","🤔","🥳"};new android.app.AlertDialog.Builder(this).setTitle("استیکر و ایموجی").setItems(em,(d,w)->input.append(em[w])).show();}
+    void createPoll(){LinearLayout box=new LinearLayout(this);box.setPadding(18,4,18,4);box.setOrientation(1);EditText q=new EditText(this);q.setHint("سؤال نظرسنجی");box.addView(q);EditText a=new EditText(this);a.setHint("گزینه اول");box.addView(a);EditText b=new EditText(this);b.setHint("گزینه دوم");box.addView(b);new android.app.AlertDialog.Builder(this).setTitle("نظرسنجی جدید").setView(box).setPositiveButton("ارسال",(d,w)->{try{org.json.JSONArray opts=new org.json.JSONArray();opts.put(a.getText().toString());opts.put(b.getText().toString());JSONObject obj=new JSONObject();obj.put("question",q.getText().toString());obj.put("options",opts);sendPacket(packet("poll",obj.toString()));}catch(Exception e){}}).setNegativeButton("لغو",null).show();}
+    void shareLocation(){
+        if(Build.VERSION.SDK_INT>=23&&checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION},LOC_REQ);return;}
+        try{LocationManager lm=(LocationManager)getSystemService(LOCATION_SERVICE);Location l=lm.getLastKnownLocation(LocationManager.GPS_PROVIDER);if(l==null)l=lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);if(l==null){addSystem("موقعیت فعلی در دسترس نیست. GPS را روشن کنید.");return;}sendPacket(packet("location",String.format(Locale.US,"%.5f, %.5f",l.getLatitude(),l.getLongitude())));}catch(Exception e){addSystem("دسترسی به موقعیت ممکن نشد.");}
+    }
+    void searchDialog(){EditText q=new EditText(this);q.setHint("جست‌وجو در پیام‌های همین دستگاه");new android.app.AlertDialog.Builder(this).setTitle("جست‌وجوی گفتگو").setView(q).setPositiveButton("بگرد",(d,w)->{String term=q.getText().toString().toLowerCase();messages.removeAllViews();for(JSONObject p:history){String b=p.optString("body");if(b.toLowerCase().contains(term))renderWithoutHistory(p);}}).setNegativeButton("لغو",null).show();}
+    void renderWithoutHistory(JSONObject p){int n=history.size();render(p);while(history.size()>n)history.remove(history.size()-1);}
+    void optionsDialog(){String[] opts={"تغییر تم روشن/تاریک","نمایش IP و وضعیت اتصال","تعویض نام نمایشی","اتصال یا میزبانی اتاق جدید"};new android.app.AlertDialog.Builder(this).setTitle("تنظیمات LanWave").setItems(opts,(d,w)->{if(w==0)toggleTheme();if(w==1)new android.app.AlertDialog.Builder(this).setMessage("IP: "+localIp()+"\n"+(hosting?"میزبان":connected?"متصل":"آفلاین")).setPositiveButton("باشه",null).show();if(w==2)nameDialog();if(w==3)showConnectDialog();}).show();}
+    void nameDialog(){EditText e=new EditText(this);e.setText(nickname);new android.app.AlertDialog.Builder(this).setTitle("نام نمایشی").setView(e).setPositiveButton("ذخیره",(d,w)->nickname=e.getText().toString()).setNegativeButton("لغو",null).show();}
+    void toggleTheme(){dark=!dark;bg=dark?0xff17212b:0xfff2f5f9;card=dark?0xff202b36:Color.WHITE;ink=dark?0xfff5f5f5:0xff17212b;muted=dark?0xffaab7c4:0xff75818d;root.setBackgroundColor(bg);topBar.setBackgroundColor(card);composer.setBackgroundColor(card);attachPanel.setBackgroundColor(card);messages.setBackgroundColor(bg);input.setTextColor(ink);input.setHintTextColor(muted);for(int i=0;i<messages.getChildCount();i++)messages.getChildAt(i).invalidate();}
+    @Override public void onBackPressed(){new android.app.AlertDialog.Builder(this).setMessage("از LanWave خارج می‌شوید؟").setPositiveButton("خروج",(d,w)->{try{if(server!=null)server.close();if(client!=null)client.close();for(Socket s:peers)s.close();}catch(Exception e){}finish();}).setNegativeButton("ماندن",null).show();}
+}
