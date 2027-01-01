@@ -46,6 +46,21 @@ public class MainActivity extends Activity {
     int bg=0xfff2f5f9, card=Color.WHITE, ink=0xff17212b, muted=0xff75818d, accent=0xff3390ec;
     @Override public void onCreate(Bundle b){super.onCreate(b);android.content.SharedPreferences pref=getSharedPreferences("lanwave",MODE_PRIVATE);nickname=pref.getString("nickname","کاربر");profileId=pref.getString("profile_id","");if(profileId.isEmpty()){profileId=String.valueOf(100000000+new Random().nextInt(900000000));pref.edit().putString("profile_id",profileId).apply();}profilePhoto=pref.getString("profile_photo","");wallpaperUri=pref.getString("wallpaper_uri","");try{savedSpaces=new org.json.JSONArray(pref.getString("spaces","[]"));savedContacts=new org.json.JSONArray(pref.getString("contacts","[]"));}catch(Exception ignored){}buildHomeUi();showConnectDialog();}
     GradientDrawable shape(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);return d;}
+    View avatarView(String uri,String fallback,int size){
+        android.widget.FrameLayout frame=new android.widget.FrameLayout(this);
+        GradientDrawable circle=new GradientDrawable();circle.setShape(GradientDrawable.OVAL);circle.setColor(dark?0xff29445b:0xffe3f1ff);
+        frame.setBackground(circle);
+        TextView mark=text(fallback,Math.max(14,size/2),accent);mark.setGravity(Gravity.CENTER);
+        frame.addView(mark,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        if(uri!=null&&!uri.isEmpty()){
+            try{android.graphics.Bitmap bitmap=BitmapFactory.decodeStream(getContentResolver().openInputStream(android.net.Uri.parse(uri)));
+                if(bitmap!=null){ImageView image=new ImageView(this);image.setImageBitmap(bitmap);image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    GradientDrawable mask=new GradientDrawable();mask.setShape(GradientDrawable.OVAL);image.setBackground(mask);image.setClipToOutline(true);
+                    frame.addView(image,new android.widget.FrameLayout.LayoutParams(-1,-1));}
+            }catch(Exception ignored){}
+        }
+        return frame;
+    }
     TextView text(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setGravity(Gravity.CENTER_VERTICAL);return t;}
     Button button(String s){Button b=new Button(this);b.setText(s);b.setTextSize(12);b.setAllCaps(false);return b;}
     void buildHomeUi(){
@@ -56,7 +71,7 @@ public class MainActivity extends Activity {
         status=text(hosting?"● میزبان • "+localIp():connected?"● متصل به شبکه محلی":"● پیام‌رسان محلی",12,connected?0xff20a66a:muted);
         brand.addView(title);brand.addView(status);topBar.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
         Button search=button("⌕");search.setTextSize(24);search.setTextColor(ink);search.setBackground(shape(bg,40));search.setOnClickListener(v->searchDialog());topBar.addView(search,new LinearLayout.LayoutParams(46,46));
-        Button profile=button("👤");profile.setTextSize(18);profile.setTextColor(accent);profile.setBackground(shape(bg,40));profile.setOnClickListener(v->profileDialog());LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(46,46);pp.setMargins(8,0,0,0);topBar.addView(profile,pp);
+        View profile=avatarView(profilePhoto,"👤",46);profile.setOnClickListener(v->profileDialog());LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(46,46);pp.setMargins(8,0,0,0);topBar.addView(profile,pp);
         Button settings=button("⚙");settings.setTextSize(20);settings.setTextColor(ink);settings.setBackground(shape(bg,40));settings.setOnClickListener(v->optionsDialog());LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(46,46);sp.setMargins(8,0,0,0);topBar.addView(settings,sp);
         root.addView(topBar);
         LinearLayout hero=new LinearLayout(this);hero.setOrientation(1);hero.setPadding(20,18,20,18);hero.setBackground(shape(dark?0xff263f58:0xffe3f1ff,22));
@@ -78,7 +93,7 @@ public class MainActivity extends Activity {
             TextView spacesTitle=text("فضاهای من",14,accent);spacesTitle.setTypeface(null,Typeface.BOLD);spacesTitle.setPadding(4,8,4,8);content.addView(spacesTitle);
             for(int si=0;si<savedSpaces.length();si++){JSONObject sp=savedSpaces.optJSONObject(si);if(sp==null)continue;final JSONObject selected=sp;
                 LinearLayout spaceRow=new LinearLayout(this);spaceRow.setGravity(Gravity.CENTER_VERTICAL);spaceRow.setPadding(12,10,12,10);spaceRow.setBackground(shape(card,16));
-                TextView av=text(sp.optString("type").equals("channel")?"📢":"👥",22,accent);av.setGravity(Gravity.CENTER);spaceRow.addView(av,new LinearLayout.LayoutParams(48,48));
+                View av=avatarView(sp.optString("avatar",""),sp.optString("type").equals("channel")?"📢":"👥",48);spaceRow.addView(av,new LinearLayout.LayoutParams(48,48));
                 LinearLayout info=new LinearLayout(this);info.setOrientation(1);info.setPadding(10,0,10,0);
                 TextView nm=text(sp.optString("name"),15,ink);nm.setTypeface(null,Typeface.BOLD);info.addView(nm);
                 org.json.JSONArray members=sp.optJSONArray("members");TextView count=text((sp.optString("type").equals("channel")?"کانال":"گروه")+" · "+(members==null?0:members.length())+" عضو",11,muted);info.addView(count);
@@ -162,7 +177,7 @@ public class MainActivity extends Activity {
         try{BufferedReader r=new BufferedReader(new InputStreamReader(s.getInputStream(),"UTF-8"));String line;while((line=r.readLine())!=null){JSONObject p=new JSONObject(line);if(fromHost)broadcast(line,s);receive(p);}}catch(Exception e){}finally{if(fromHost)peers.remove(s);}
     }
     synchronized void broadcast(String line,Socket except){for(Socket p:peers){if(p==except)continue;try{PrintWriter o=new PrintWriter(new OutputStreamWriter(p.getOutputStream(),"UTF-8"),true);o.println(line);}catch(Exception e){peers.remove(p);}}}
-    JSONObject packet(String type,String body){JSONObject p=new JSONObject();try{p.put("type",type);p.put("body",body);p.put("from",nickname);p.put("id",UUID.randomUUID().toString());p.put("time",new SimpleDateFormat("HH:mm",Locale.getDefault()).format(new Date()));}catch(Exception e){}return p;}
+    JSONObject packet(String type,String body){JSONObject p=new JSONObject();try{p.put("type",type);p.put("body",body);p.put("from",nickname);p.put("fromId",profileId);p.put("profilePhoto",profilePhoto);p.put("id",UUID.randomUUID().toString());p.put("time",new SimpleDateFormat("HH:mm",Locale.getDefault()).format(new Date()));}catch(Exception e){}return p;}
     void sendPacket(JSONObject p){
         String line=p.toString();
         if(hosting){receive(p);broadcast(line,null);}
@@ -180,7 +195,7 @@ public class MainActivity extends Activity {
         if(hasMessage(p.optString("id")))return;
         render(p);persistHistory();
     });}
-    void refreshMessages(){if(messages==null)return;messages.removeAllViews();for(JSONObject item:history)renderWithoutHistory(item);}
+    void refreshMessages(){if(messages==null)return;messages.removeAllViews();ArrayList<JSONObject> snapshot=new ArrayList<>(history);for(JSONObject item:snapshot)renderWithoutHistory(item);}
     void sendText(){String s=input.getText().toString().trim();if(s.isEmpty())return;JSONObject p=packet("text",s);if(replyTarget!=null){try{p.put("replyText",replyTarget.optString("body"));p.put("replyFrom",replyTarget.optString("from"));p.put("replyId",replyTarget.optString("id"));}catch(Exception e){}replyTarget=null;input.setHint("پیام بنویسید…");}sendPacket(p);input.setText("");}
     void messageActions(JSONObject p){
         boolean mine=p.optString("from").equals(nickname);
@@ -264,7 +279,9 @@ public class MainActivity extends Activity {
         if(type.equals("pin")){pinnedMessage=body;status.setText("📌 "+body);return;}
         if(type.equals("reaction"))return;
         if(type.equals("system")){TextView t=text(body,12,muted);t.setGravity(Gravity.CENTER);t.setPadding(8,10,8,10);messages.addView(t);scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));return;}
-        LinearLayout row=new LinearLayout(this);row.setGravity(from.equals(nickname)?Gravity.LEFT:Gravity.RIGHT);
+        boolean mine=p.optString("fromId").equals(profileId)||(p.optString("fromId").isEmpty()&&from.equals(nickname));
+        LinearLayout row=new LinearLayout(this);row.setGravity(mine?Gravity.LEFT:Gravity.RIGHT);row.setGravity(Gravity.CENTER_VERTICAL);
+        View senderAvatar=avatarView(p.optString("profilePhoto",""),mine?"👤":"🙂",36);
         LinearLayout bubble=new LinearLayout(this);bubble.setOrientation(1);bubble.setPadding(12,8,12,8);bubble.setBackground(shape(from.equals(nickname)?(dark?0xff244b68:0xffd8f3dc):card,20));bubble.setElevation(2);
         TextView who=text(from.equals(nickname)?"شما":from,11,accent);who.setTypeface(null,Typeface.BOLD);bubble.addView(who);
         if((type.equals("image")||type.equals("video")||type.equals("gif"))&&body.isEmpty()){bubble.addView(text("📎 رسانهٔ قبلی (برای کاهش مصرف حافظه ذخیره نشده)",13,muted));}
@@ -291,7 +308,7 @@ public class MainActivity extends Activity {
         if(type.equals("poll")){try{JSONObject poll=new JSONObject(body);org.json.JSONArray opts=poll.getJSONArray("options");JSONObject votes=poll.optJSONObject("votes");if(votes==null)votes=new JSONObject();for(int i=0;i<opts.length();i++){String option=opts.getString(i);int count=0;java.util.Iterator<String> keys=votes.keys();while(keys.hasNext()){if(option.equals(votes.optString(keys.next())))count++;}TextView result=text("▰ "+option+"   ·   "+count+" رأی",12,accent);bubble.addView(result);}}catch(Exception e){}}
         org.json.JSONArray reactions=p.optJSONArray("reactions");if(reactions!=null&&reactions.length()>0){LinkedHashMap<String,Integer> counts=new LinkedHashMap<>();for(int i=0;i<reactions.length();i++){JSONObject rx=reactions.optJSONObject(i);String em=rx==null?"❤️":rx.optString("emoji","❤️");counts.put(em,counts.containsKey(em)?counts.get(em)+1:1);}StringBuilder summary=new StringBuilder();for(String em:counts.keySet())summary.append(em).append(" ").append(counts.get(em)).append("   ");TextView chips=text(summary.toString(),12,accent);chips.setPadding(2,5,2,0);bubble.addView(chips);}
         TextView tm=text(p.optString("time"),10,muted);tm.setGravity(Gravity.LEFT);bubble.addView(tm);
-        row.addView(bubble,new LinearLayout.LayoutParams(-2,-2));messages.addView(row);bubble.setOnLongClickListener(v->{messageActions(p);return true;});scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+        LinearLayout.LayoutParams avatarParams=new LinearLayout.LayoutParams(36,36);avatarParams.setMargins(4,0,4,0);row.addView(senderAvatar,avatarParams);row.addView(bubble,new LinearLayout.LayoutParams(-2,-2));messages.addView(row);bubble.setOnLongClickListener(v->{messageActions(p);return true;});scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
     }
     void pick(String mime){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType(mime);i.addCategory(Intent.CATEGORY_OPENABLE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);startActivityForResult(i,PICK_FILE);}
     void pick(int request,String mime){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType(mime);i.addCategory(Intent.CATEGORY_OPENABLE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);startActivityForResult(i,request);}
@@ -352,7 +369,8 @@ public class MainActivity extends Activity {
         info.append("نام: ").append(s.optString("name")).append("\\nشناسه فضا: ").append(s.optString("id")).append("\\nنوع: ").append(kind).append("\\nسازنده: #").append(s.optString("owner")).append("\\nتعداد اعضای ثبت‌شده: ").append(members.length());
         info.append("\\n\\nپروفایل شما: ").append(nickname).append(" · #").append(profileId);
         info.append("\\nجلسه شبکه: ").append(hosting?"میزبان فعال · "+localIp()+":"+PORT:connected?"متصل به شبکه محلی":"جلسه‌ای فعال نیست");
-        new android.app.AlertDialog.Builder(this).setTitle((s.optString("type").equals("channel")?"📢 ":"👥 ")+s.optString("name"))
+        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(8,8,8,8);header.addView(avatarView(s.optString("avatar",""),s.optString("type").equals("channel")?"📢":"👥",64),new LinearLayout.LayoutParams(64,64));TextView spaceName=text(s.optString("name"),18,ink);spaceName.setTypeface(null,Typeface.BOLD);spaceName.setPadding(12,0,0,0);header.addView(spaceName);
+        new android.app.AlertDialog.Builder(this).setTitle(s.optString("type").equals("channel")?"پروفایل کانال":"پروفایل گروه").setView(header)
           .setMessage(info.toString()).setPositiveButton("افزودن عضو",(d,w)->addSpaceMemberDialog(s))
           .setNeutralButton("فهرست اعضا",(d,w)->showSpaceMembers(s)).setNegativeButton("بستن",null).show();
     }
