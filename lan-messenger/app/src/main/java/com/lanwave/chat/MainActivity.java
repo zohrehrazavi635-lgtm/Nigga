@@ -39,8 +39,10 @@ public class MainActivity extends Activity {
     PrintWriter clientOut;
     final List<Socket> peers=new CopyOnWriteArrayList<>();
     final List<JSONObject> history=new ArrayList<>();
+    JSONObject replyTarget;
+    String pinnedMessage="";
     int bg=0xfff2f5f9, card=Color.WHITE, ink=0xff17212b, muted=0xff75818d, accent=0xff3390ec;
-    @Override public void onCreate(Bundle b){super.onCreate(b); buildUi(); showConnectDialog();}
+    @Override public void onCreate(Bundle b){super.onCreate(b); buildUi(); loadHistory(); if(history.isEmpty()) addSystem("به LanWave خوش آمدید. یک گوشی اتاق را میزبانی کند و بقیه با IP آن متصل شوند."); showConnectDialog();}
     GradientDrawable shape(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);return d;}
     TextView text(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setGravity(Gravity.CENTER_VERTICAL);return t;}
     Button button(String s){Button b=new Button(this);b.setText(s);b.setTextSize(12);b.setAllCaps(false);return b;}
@@ -69,7 +71,7 @@ public class MainActivity extends Activity {
         Button loc=button("موقعیت");loc.setOnClickListener(v->shareLocation());attachPanel.addView(loc);
         Button poll=button("نظرسنجی");poll.setOnClickListener(v->createPoll());attachPanel.addView(poll);
         root.addView(attachPanel);
-        addSystem("به LanWave خوش آمدید. برای شروع، یک گوشی اتاق را میزبانی کند و بقیه با IP آن متصل شوند.");
+
     }
     void addAttach(String label,String mime){Button b=button(label);b.setOnClickListener(v->pick(mime));attachPanel.addView(b);}
     void toggleAttach(){attachPanel.setVisibility(attachPanel.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);}
@@ -98,34 +100,61 @@ public class MainActivity extends Activity {
         try{BufferedReader r=new BufferedReader(new InputStreamReader(s.getInputStream(),"UTF-8"));String line;while((line=r.readLine())!=null){JSONObject p=new JSONObject(line);if(fromHost)broadcast(line,s);receive(p);}}catch(Exception e){}finally{if(fromHost)peers.remove(s);}
     }
     synchronized void broadcast(String line,Socket except){for(Socket p:peers){if(p==except)continue;try{PrintWriter o=new PrintWriter(new OutputStreamWriter(p.getOutputStream(),"UTF-8"),true);o.println(line);}catch(Exception e){peers.remove(p);}}}
-    JSONObject packet(String type,String body){JSONObject p=new JSONObject();try{p.put("type",type);p.put("body",body);p.put("from",nickname);p.put("time",new SimpleDateFormat("HH:mm",Locale.getDefault()).format(new Date()));}catch(Exception e){}return p;}
+    JSONObject packet(String type,String body){JSONObject p=new JSONObject();try{p.put("type",type);p.put("body",body);p.put("from",nickname);p.put("id",UUID.randomUUID().toString());p.put("time",new SimpleDateFormat("HH:mm",Locale.getDefault()).format(new Date()));}catch(Exception e){}return p;}
     void sendPacket(JSONObject p){
         String line=p.toString();
         if(hosting){receive(p);broadcast(line,null);}
         else if(clientOut!=null){receive(p);clientOut.println(line);}
         else {addSystem("اول به یک اتاق وصل شوید یا میزبانی را شروع کنید.");}
     }
-    void receive(JSONObject p){runOnUiThread(()->render(p));}
-    void sendText(){String s=input.getText().toString().trim();if(s.isEmpty())return;sendPacket(packet("text",s));input.setText("");}
+    void receive(JSONObject p){runOnUiThread(()->{render(p);persistHistory();});}
+    void sendText(){String s=input.getText().toString().trim();if(s.isEmpty())return;JSONObject p=packet("text",s);if(replyTarget!=null){try{p.put("replyText",replyTarget.optString("body"));p.put("replyFrom",replyTarget.optString("from"));p.put("replyId",replyTarget.optString("id"));}catch(Exception e){}replyTarget=null;input.setHint("پیام بنویسید…");}sendPacket(p);input.setText("");}
+    void messageActions(JSONObject p){
+        String[] actions={"پاسخ به پیام","❤️ واکنش","👍 واکنش","😂 واکنش","📌 سنجاق پیام","کپی متن"};
+        new android.app.AlertDialog.Builder(this).setTitle("عملیات پیام").setItems(actions,(d,w)->{
+            if(w==0){replyTarget=p;input.setHint("پاسخ به "+p.optString("from")+"…");input.requestFocus();((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(input,InputMethodManager.SHOW_IMPLICIT);}
+            else if(w>=1&&w<=3){JSONObject r=packet("reaction","");try{r.put("target",p.optString("id"));r.put("emoji",new String[]{"❤️","👍","😂"}[w-1]);}catch(Exception e){}sendPacket(r);}
+            else if(w==4){sendPacket(packet("pin",p.optString("from")+": "+p.optString("body")));}
+            else if(w==5){android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cm.setPrimaryClip(ClipData.newPlainText("message",p.optString("body")));Toast.makeText(this,"متن کپی شد",Toast.LENGTH_SHORT).show();}
+        }).show();
+    }
+    void persistHistory(){try{org.json.JSONArray a=new org.json.JSONArray();int start=Math.max(0,history.size()-250);for(int i=start;i<history.size();i++)a.put(history.get(i));getSharedPreferences("lanwave",MODE_PRIVATE).edit().putString("history",a.toString()).apply();}catch(Exception e){}}
+    void loadHistory(){try{String raw=getSharedPreferences("lanwave",MODE_PRIVATE).getString("history","[]");org.json.JSONArray a=new org.json.JSONArray(raw);for(int i=0;i<a.length();i++){JSONObject p=a.getJSONObject(i);history.add(p);renderLoaded(p);}}catch(Exception e){}}
+    void renderLoaded(JSONObject p){int n=history.size();render(p);while(history.size()>n)history.remove(history.size()-1);}
     void addSystem(String s){JSONObject p=packet("system",s);render(p);}
     void render(JSONObject p){
         history.add(p);
         String type=p.optString("type"),from=p.optString("from"),body=p.optString("body");
+        if(type.equals("pin")){pinnedMessage=body;status.setText("📌 "+body);return;}
+        if(type.equals("reaction")){TextView r=text(p.optString("emoji","❤️")+" واکنش از "+from,12,accent);r.setGravity(Gravity.CENTER);messages.addView(r);scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));return;}
         if(type.equals("system")){TextView t=text(body,12,muted);t.setGravity(Gravity.CENTER);t.setPadding(8,10,8,10);messages.addView(t);scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));return;}
         LinearLayout row=new LinearLayout(this);row.setGravity(from.equals(nickname)?Gravity.LEFT:Gravity.RIGHT);
         LinearLayout bubble=new LinearLayout(this);bubble.setOrientation(1);bubble.setPadding(12,8,12,8);bubble.setBackground(shape(from.equals(nickname)?(dark?0xff244b68:0xffd8f3dc):card,18));
         TextView who=text(from.equals(nickname)?"شما":from,11,accent);who.setTypeface(null,Typeface.BOLD);bubble.addView(who);
         if(type.equals("image")){
-            try{byte[] bytes=Base64.getDecoder().decode(body);android.graphics.Bitmap bm=BitmapFactory.decodeByteArray(bytes,0,bytes.length);ImageView im=new ImageView(this);im.setImageBitmap(bm);im.setAdjustViewBounds(true);im.setMaxHeight(280);bubble.addView(im);}catch(Exception e){bubble.addView(text("تصویر پیوست‌شده",14,ink));}
-        } else if(type.equals("video")||type.equals("gif")){bubble.addView(text(type.equals("gif")?"🎞 GIF":"▶ ویدئو: "+body,15,ink));}
+            try{byte[] bytes=android.util.Base64.decode(body,android.util.Base64.DEFAULT);android.graphics.Bitmap bm=BitmapFactory.decodeByteArray(bytes,0,bytes.length);ImageView im=new ImageView(this);im.setImageBitmap(bm);im.setAdjustViewBounds(true);im.setMaxHeight(280);bubble.addView(im);}catch(Exception e){bubble.addView(text("تصویر پیوست‌شده",14,ink));}
+        } else if(type.equals("video")||type.equals("gif")){
+            try{
+                byte[] bytes=android.util.Base64.decode(body,android.util.Base64.DEFAULT);
+                File media=new File(getCacheDir(),"lanwave_"+p.optString("id",UUID.randomUUID().toString())+(type.equals("gif")?".gif":".mp4"));
+                try(FileOutputStream fos=new FileOutputStream(media)){fos.write(bytes);}
+                if(type.equals("video")){
+                    VideoView vv=new VideoView(this);vv.setVideoURI(android.net.Uri.fromFile(media));vv.setMediaController(new android.widget.MediaController(this));vv.setLayoutParams(new LinearLayout.LayoutParams(560,320));bubble.addView(vv);
+                }else{
+                    android.graphics.Bitmap bm=BitmapFactory.decodeFile(media.getAbsolutePath());
+                    if(bm!=null){ImageView im=new ImageView(this);im.setImageBitmap(bm);im.setAdjustViewBounds(true);im.setMaxHeight(260);bubble.addView(im);}else bubble.addView(text("🎞 GIF: "+p.optString("name","فایل GIF"),14,ink));
+                }
+            }catch(Exception e){bubble.addView(text(type.equals("gif")?"🎞 GIF: "+p.optString("name","فایل"):"▶ ویدئو: "+p.optString("name","فایل"),14,ink));}
+        }
         else if(type.equals("poll")){try{JSONObject poll=new JSONObject(body);bubble.addView(text(poll.optString("question"),16,ink));org.json.JSONArray opts=poll.getJSONArray("options");for(int i=0;i<opts.length();i++){final String choice=opts.getString(i);Button vote=button("◯ "+choice);vote.setOnClickListener(v->{sendPacket(packet("vote",poll.optString("question")+"|"+choice));vote.setText("✓ "+choice);vote.setEnabled(false);});bubble.addView(vote);}}catch(Exception e){}}
         else if(type.equals("location")){TextView loc=text("📍 موقعیت مکانی\n"+body,14,ink);bubble.addView(loc);}
         else bubble.addView(text(body,15,ink));
+        if(p.has("replyText")){TextView reply=text("↪ پاسخ به: "+p.optString("replyFrom")+" · "+p.optString("replyText"),11,muted);reply.setPadding(0,4,0,4);bubble.addView(reply,0);}
         TextView tm=text(p.optString("time"),10,muted);tm.setGravity(Gravity.LEFT);bubble.addView(tm);
-        row.addView(bubble,new LinearLayout.LayoutParams(-2,-2));messages.addView(row);scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+        row.addView(bubble,new LinearLayout.LayoutParams(-2,-2));messages.addView(row);bubble.setOnLongClickListener(v->{messageActions(p);return true;});scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
     }
     void pick(String mime){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType(mime);i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,PICK_FILE);}
-    @Override protected void onActivityResult(int req,int res,Intent data){super.onActivityResult(req,res,data);if(req==PICK_FILE&&res==RESULT_OK&&data!=null){try{InputStream in=getContentResolver().openInputStream(data.getData());ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n,total=0;while((n=in.read(buf))>0){total+=n;if(total>4*1024*1024)throw new Exception("حجم فایل برای این نسخه باید کمتر از ۴ مگابایت باشد.");out.write(buf,0,n);}in.close();String mime=getContentResolver().getType(data.getData());String type=mime!=null&&mime.equals("image/gif")?"gif":mime!=null&&mime.startsWith("video/")?"video":"image";String body=Base64.getEncoder().encodeToString(out.toByteArray());JSONObject p=packet(type,body);p.put("name",fileName(data.getData()));sendPacket(p);}catch(Exception e){addSystem("ارسال فایل ناموفق: "+e.getMessage());}}}
+    @Override protected void onActivityResult(int req,int res,Intent data){super.onActivityResult(req,res,data);if(req==PICK_FILE&&res==RESULT_OK&&data!=null){try{InputStream in=getContentResolver().openInputStream(data.getData());ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n,total=0;while((n=in.read(buf))>0){total+=n;if(total>4*1024*1024)throw new Exception("حجم فایل برای این نسخه باید کمتر از ۴ مگابایت باشد.");out.write(buf,0,n);}in.close();String mime=getContentResolver().getType(data.getData());String type=mime!=null&&mime.equals("image/gif")?"gif":mime!=null&&mime.startsWith("video/")?"video":"image";String body=android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP);JSONObject p=packet(type,body);p.put("name",fileName(data.getData()));sendPacket(p);}catch(Exception e){addSystem("ارسال فایل ناموفق: "+e.getMessage());}}}
     String fileName(android.net.Uri uri){try(android.database.Cursor c=getContentResolver().query(uri,null,null,null,null)){if(c!=null&&c.moveToFirst()){int i=c.getColumnIndex(OpenableColumns.DISPLAY_NAME);if(i>=0)return c.getString(i);}}catch(Exception e){}return "فایل";}
     void emojiDialog(){String[] em={"😀","😂","🥲","😍","🔥","👍","❤️","😭","🤝","🎉","😎","💀","🚀","👏","🤔","🥳"};new android.app.AlertDialog.Builder(this).setTitle("استیکر و ایموجی").setItems(em,(d,w)->input.append(em[w])).show();}
     void createPoll(){LinearLayout box=new LinearLayout(this);box.setPadding(18,4,18,4);box.setOrientation(1);EditText q=new EditText(this);q.setHint("سؤال نظرسنجی");box.addView(q);EditText a=new EditText(this);a.setHint("گزینه اول");box.addView(a);EditText b=new EditText(this);b.setHint("گزینه دوم");box.addView(b);new android.app.AlertDialog.Builder(this).setTitle("نظرسنجی جدید").setView(box).setPositiveButton("ارسال",(d,w)->{try{org.json.JSONArray opts=new org.json.JSONArray();opts.put(a.getText().toString());opts.put(b.getText().toString());JSONObject obj=new JSONObject();obj.put("question",q.getText().toString());obj.put("options",opts);sendPacket(packet("poll",obj.toString()));}catch(Exception e){}}).setNegativeButton("لغو",null).show();}
