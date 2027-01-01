@@ -328,8 +328,20 @@ public class MainActivity extends Activity {
     void publishSpace(JSONObject s){try{sendPacket(packet("space_update",s.toString()));}catch(Exception ignored){}}
     void upsertSpace(JSONObject incoming){
         String id=incoming.optString("id");if(id.isEmpty())return;
-        for(int i=0;i<savedSpaces.length();i++){JSONObject old=savedSpaces.optJSONObject(i);if(old!=null&&id.equals(old.optString("id"))){savedSpaces.put(i,incoming);saveSpaces();return;}}
-        savedSpaces.put(incoming);saveSpaces();
+        try{
+            for(int i=0;i<savedSpaces.length();i++){
+                JSONObject old=savedSpaces.optJSONObject(i);
+                if(old!=null&&id.equals(old.optString("id"))){
+                    savedSpaces.put(i,incoming);
+                    saveSpaces();
+                    return;
+                }
+            }
+            savedSpaces.put(incoming);
+            saveSpaces();
+        }catch(org.json.JSONException e){
+            android.util.Log.e("LanWave","Could not update synced space",e);
+        }
     }
     void mergeSpaces(org.json.JSONArray incoming){for(int i=0;i<incoming.length();i++){JSONObject item=incoming.optJSONObject(i);if(item!=null)upsertSpace(item);}saveSpaces();}
     void showSpaceDetail(JSONObject s){
