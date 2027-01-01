@@ -42,14 +42,54 @@ public class MainActivity extends Activity {
     JSONObject replyTarget;
     String pinnedMessage="";
     int bg=0xfff2f5f9, card=Color.WHITE, ink=0xff17212b, muted=0xff75818d, accent=0xff3390ec;
-    @Override public void onCreate(Bundle b){super.onCreate(b); buildUi(); loadHistory(); if(history.isEmpty()) addSystem("به LanWave خوش آمدید. یک گوشی اتاق را میزبانی کند و بقیه با IP آن متصل شوند."); showConnectDialog();}
+    @Override public void onCreate(Bundle b){super.onCreate(b);nickname=getSharedPreferences("lanwave",MODE_PRIVATE).getString("nickname","کاربر");buildHomeUi();showConnectDialog();}
     GradientDrawable shape(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);return d;}
     TextView text(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setGravity(Gravity.CENTER_VERTICAL);return t;}
     Button button(String s){Button b=new Button(this);b.setText(s);b.setTextSize(12);b.setAllCaps(false);return b;}
+    void buildHomeUi(){
+        root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(bg);root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);setContentView(root);
+        topBar=new LinearLayout(this);topBar.setGravity(Gravity.CENTER_VERTICAL);topBar.setPadding(18,16,18,12);topBar.setBackgroundColor(card);
+        LinearLayout brand=new LinearLayout(this);brand.setOrientation(1);
+        title=text("LanWave",25,ink);title.setTypeface(null,Typeface.BOLD);
+        status=text(hosting?"میزبان • "+localIp():connected?"متصل به شبکه محلی":"پیام‌رسان محلی",12,muted);
+        brand.addView(title);brand.addView(status);topBar.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+        Button search=button("⌕");search.setTextSize(22);search.setOnClickListener(v->searchDialog());topBar.addView(search);
+        Button settings=button("⚙");settings.setTextSize(19);settings.setOnClickListener(v->optionsDialog());topBar.addView(settings);
+        root.addView(topBar);
+        LinearLayout tabs=new LinearLayout(this);tabs.setPadding(10,8,10,8);tabs.setBackgroundColor(card);
+        String[] labels={"همه گفتگوها","شخصی","گروه‌ها","بایگانی"};
+        for(int i=0;i<labels.length;i++){final int tab=i;TextView t=text(labels[i],13,i==0?accent:muted);t.setGravity(Gravity.CENTER);t.setPadding(9,10,9,10);t.setOnClickListener(v->showHomeTab(tab));tabs.addView(t,new LinearLayout.LayoutParams(0,-2,1));}
+        root.addView(tabs);
+        View divider=new View(this);divider.setBackgroundColor(0xffdce3ea);root.addView(divider,new LinearLayout.LayoutParams(-1,1));
+        showHomeTab(0);
+        Button newChat=button("＋ گفتگوی جدید / اتصال به اتاق");newChat.setTextColor(Color.WHITE);newChat.setTextSize(15);newChat.setBackground(shape(accent,32));newChat.setOnClickListener(v->showConnectDialog());
+        LinearLayout footer=new LinearLayout(this);footer.setPadding(14,10,14,14);footer.setBackgroundColor(card);footer.addView(newChat,new LinearLayout.LayoutParams(-1,52));root.addView(footer);
+    }
+    void showHomeTab(int tab){
+        if(root==null)return;
+        View old=root.findViewWithTag("home_content");if(old!=null)root.removeView(old);
+        LinearLayout content=new LinearLayout(this);content.setTag("home_content");content.setOrientation(1);content.setPadding(12,8,12,8);
+        if(tab==0||tab==1||tab==2){
+            LinearLayout item=new LinearLayout(this);item.setGravity(Gravity.CENTER_VERTICAL);item.setPadding(10,13,10,13);item.setBackground(shape(card,18));
+            TextView avatar=text("💬",25,accent);avatar.setGravity(Gravity.CENTER);avatar.setBackground(shape(0xffe5f1ff,60));item.addView(avatar,new LinearLayout.LayoutParams(54,54));
+            LinearLayout details=new LinearLayout(this);details.setOrientation(1);details.setPadding(12,0,12,0);
+            TextView name=text("گفتگوی محلی",16,ink);name.setTypeface(null,Typeface.BOLD);details.addView(name);
+            String preview=history.isEmpty()?"برای شروع، یک اتاق بسازید یا به میزبان وصل شوید":history.get(history.size()-1).optString("body","پیام رسانه‌ای");
+            if(preview.length()>48)preview=preview.substring(0,48)+"…";
+            details.addView(text(preview,12,muted));item.addView(details,new LinearLayout.LayoutParams(0,-2,1));
+            TextView time=text(connected?"آنلاین":"",11,muted);item.addView(time);
+            item.setOnClickListener(v->openChat());content.addView(item);
+        }else{
+            TextView empty=text("هنوز گفتگوی بایگانی‌شده‌ای وجود ندارد.",14,muted);empty.setGravity(Gravity.CENTER);content.addView(empty,new LinearLayout.LayoutParams(-1,180));
+        }
+        root.addView(content,root.getChildCount()-1,new LinearLayout.LayoutParams(-1,0,1));
+    }
+    void openChat(){buildUi();loadHistory();if(history.isEmpty())addSystem("به LanWave خوش آمدید. یک گوشی اتاق را میزبانی کند و بقیه با IP آن متصل شوند.");}
     void buildUi(){
         root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(bg);root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);setContentView(root);
-        topBar=new LinearLayout(this);topBar.setGravity(Gravity.CENTER_VERTICAL);topBar.setPadding(14,8,14,8);topBar.setBackgroundColor(card);
-        title=text("LanWave",20,ink);title.setTypeface(null,Typeface.BOLD);
+        topBar=new LinearLayout(this);topBar.setGravity(Gravity.CENTER_VERTICAL);topBar.setPadding(8,8,14,8);topBar.setBackgroundColor(card);
+        Button back=button("‹");back.setTextSize(28);back.setTextColor(accent);back.setOnClickListener(v->buildHomeUi());topBar.addView(back);
+        title=text("گفتگوی محلی",18,ink);title.setTypeface(null,Typeface.BOLD);
         status=text("آفلاین • شبکه محلی",11,muted);
         LinearLayout names=new LinearLayout(this);names.setOrientation(1);names.addView(title);names.addView(status);
         topBar.addView(names,new LinearLayout.LayoutParams(0,-2,1));
@@ -80,8 +120,8 @@ public class MainActivity extends Activity {
         EditText nick=new EditText(this);nick.setHint("نام نمایشی");nick.setText(nickname);box.addView(nick);
         EditText ip=new EditText(this);ip.setHint("IP گوشی میزبان (برای اتصال)");ip.setInputType( android.text.InputType.TYPE_CLASS_TEXT);box.addView(ip);
         new android.app.AlertDialog.Builder(this).setTitle("ورود به شبکه محلی").setMessage("همه گوشی‌ها باید به یک Wi‑Fi وصل باشند. یک گوشی میزبان شود.").setView(box)
-        .setPositiveButton("میزبانی اتاق",(d,w)->{nickname=nick.getText().toString().trim();if(nickname.isEmpty())nickname="میزبان";startHost();})
-        .setNeutralButton("اتصال به میزبان",(d,w)->{nickname=nick.getText().toString().trim();if(nickname.isEmpty())nickname="کاربر";connect(ip.getText().toString().trim());})
+        .setPositiveButton("میزبانی اتاق",(d,w)->{nickname=nick.getText().toString().trim();if(nickname.isEmpty())nickname="میزبان";getSharedPreferences("lanwave",MODE_PRIVATE).edit().putString("nickname",nickname).apply();startHost();openChat();})
+        .setNeutralButton("اتصال به میزبان",(d,w)->{nickname=nick.getText().toString().trim();if(nickname.isEmpty())nickname="کاربر";getSharedPreferences("lanwave",MODE_PRIVATE).edit().putString("nickname",nickname).apply();connect(ip.getText().toString().trim());openChat();})
         .setNegativeButton("بعداً",(d,w)->{}).show();
     }
     String localIp(){
@@ -166,7 +206,7 @@ public class MainActivity extends Activity {
     void searchDialog(){EditText q=new EditText(this);q.setHint("جست‌وجو در پیام‌های همین دستگاه");new android.app.AlertDialog.Builder(this).setTitle("جست‌وجوی گفتگو").setView(q).setPositiveButton("بگرد",(d,w)->{String term=q.getText().toString().toLowerCase();messages.removeAllViews();for(JSONObject p:history){String b=p.optString("body");if(b.toLowerCase().contains(term))renderWithoutHistory(p);}}).setNegativeButton("لغو",null).show();}
     void renderWithoutHistory(JSONObject p){int n=history.size();render(p);while(history.size()>n)history.remove(history.size()-1);}
     void optionsDialog(){String[] opts={"تغییر تم روشن/تاریک","نمایش IP و وضعیت اتصال","تعویض نام نمایشی","اتصال یا میزبانی اتاق جدید"};new android.app.AlertDialog.Builder(this).setTitle("تنظیمات LanWave").setItems(opts,(d,w)->{if(w==0)toggleTheme();if(w==1)new android.app.AlertDialog.Builder(this).setMessage("IP: "+localIp()+"\n"+(hosting?"میزبان":connected?"متصل":"آفلاین")).setPositiveButton("باشه",null).show();if(w==2)nameDialog();if(w==3)showConnectDialog();}).show();}
-    void nameDialog(){EditText e=new EditText(this);e.setText(nickname);new android.app.AlertDialog.Builder(this).setTitle("نام نمایشی").setView(e).setPositiveButton("ذخیره",(d,w)->nickname=e.getText().toString()).setNegativeButton("لغو",null).show();}
+    void nameDialog(){EditText e=new EditText(this);e.setText(nickname);new android.app.AlertDialog.Builder(this).setTitle("نام نمایشی").setView(e).setPositiveButton("ذخیره",(d,w)->{nickname=e.getText().toString();getSharedPreferences("lanwave",MODE_PRIVATE).edit().putString("nickname",nickname).apply();}).setNegativeButton("لغو",null).show();}
     void toggleTheme(){dark=!dark;bg=dark?0xff17212b:0xfff2f5f9;card=dark?0xff202b36:Color.WHITE;ink=dark?0xfff5f5f5:0xff17212b;muted=dark?0xffaab7c4:0xff75818d;root.setBackgroundColor(bg);topBar.setBackgroundColor(card);composer.setBackgroundColor(card);attachPanel.setBackgroundColor(card);messages.setBackgroundColor(bg);input.setTextColor(ink);input.setHintTextColor(muted);for(int i=0;i<messages.getChildCount();i++)messages.getChildAt(i).invalidate();}
-    @Override public void onBackPressed(){new android.app.AlertDialog.Builder(this).setMessage("از LanWave خارج می‌شوید؟").setPositiveButton("خروج",(d,w)->{try{if(server!=null)server.close();if(client!=null)client.close();for(Socket s:peers)s.close();}catch(Exception e){}finish();}).setNegativeButton("ماندن",null).show();}
+    @Override public void onBackPressed(){if(messages==null||root==null){super.onBackPressed();return;}buildHomeUi();}.setPositiveButton("خروج",(d,w)->{try{if(server!=null)server.close();if(client!=null)client.close();for(Socket s:peers)s.close();}catch(Exception e){}finish();}).setNegativeButton("ماندن",null).show();}
 }
