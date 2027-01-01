@@ -118,7 +118,7 @@ public class MainActivity extends Activity {
             else if(w==5){android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cm.setPrimaryClip(ClipData.newPlainText("message",p.optString("body")));Toast.makeText(this,"متن کپی شد",Toast.LENGTH_SHORT).show();}
         }).show();
     }
-    void persistHistory(){try{org.json.JSONArray a=new org.json.JSONArray();int start=Math.max(0,history.size()-250);for(int i=start;i<history.size();i++)a.put(history.get(i));getSharedPreferences("lanwave",MODE_PRIVATE).edit().putString("history",a.toString()).apply();}catch(Exception e){}}
+    void persistHistory(){try{org.json.JSONArray a=new org.json.JSONArray();int start=Math.max(0,history.size()-250);for(int i=start;i<history.size();i++){JSONObject saved=new JSONObject(history.get(i).toString());String type=saved.optString("type");if(type.equals("image")||type.equals("video")||type.equals("gif"))saved.put("body","");a.put(saved);}getSharedPreferences("lanwave",MODE_PRIVATE).edit().putString("history",a.toString()).apply();}catch(Exception e){}}
     void loadHistory(){try{String raw=getSharedPreferences("lanwave",MODE_PRIVATE).getString("history","[]");org.json.JSONArray a=new org.json.JSONArray(raw);for(int i=0;i<a.length();i++){JSONObject p=a.getJSONObject(i);history.add(p);renderLoaded(p);}}catch(Exception e){}}
     void renderLoaded(JSONObject p){int n=history.size();render(p);while(history.size()>n)history.remove(history.size()-1);}
     void addSystem(String s){JSONObject p=packet("system",s);render(p);}
@@ -131,7 +131,8 @@ public class MainActivity extends Activity {
         LinearLayout row=new LinearLayout(this);row.setGravity(from.equals(nickname)?Gravity.LEFT:Gravity.RIGHT);
         LinearLayout bubble=new LinearLayout(this);bubble.setOrientation(1);bubble.setPadding(12,8,12,8);bubble.setBackground(shape(from.equals(nickname)?(dark?0xff244b68:0xffd8f3dc):card,18));
         TextView who=text(from.equals(nickname)?"شما":from,11,accent);who.setTypeface(null,Typeface.BOLD);bubble.addView(who);
-        if(type.equals("image")){
+        if((type.equals("image")||type.equals("video")||type.equals("gif"))&&body.isEmpty()){bubble.addView(text("📎 رسانهٔ قبلی (برای کاهش مصرف حافظه ذخیره نشده)",13,muted));}
+        else if(type.equals("image")){
             try{byte[] bytes=android.util.Base64.decode(body,android.util.Base64.DEFAULT);android.graphics.Bitmap bm=BitmapFactory.decodeByteArray(bytes,0,bytes.length);ImageView im=new ImageView(this);im.setImageBitmap(bm);im.setAdjustViewBounds(true);im.setMaxHeight(280);bubble.addView(im);}catch(Exception e){bubble.addView(text("تصویر پیوست‌شده",14,ink));}
         } else if(type.equals("video")||type.equals("gif")){
             try{
